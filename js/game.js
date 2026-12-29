@@ -56,15 +56,13 @@ class Game {
   initWeights() {
     this.weights = [
       { id: 1, mass: 2, shape: "cylinder", size: 42, color: "#f59e0b", rim: "#fde68a", zone: "left" },
-      { id: 2, mass: 1, shape: "cube", size: 36, color: "#2dd4bf", rim: "#99f6e4", zone: "left" },
-      { id: 3, mass: 4, shape: "kettle", size: 48, color: "#f97316", rim: "#fdba74", zone: "right" },
-      { id: 4, mass: 1, shape: "cube", size: 36, color: "#2dd4bf", rim: "#99f6e4", zone: "rack", slot: 0 },
-      { id: 5, mass: 2, shape: "cylinder", size: 42, color: "#f59e0b", rim: "#fde68a", zone: "rack", slot: 1 },
-      { id: 6, mass: 3, shape: "hex", size: 46, color: "#0ea5e9", rim: "#7dd3fc", zone: "rack", slot: 2 },
-      { id: 7, mass: 5, shape: "anvil", size: 54, color: "#ef4444", rim: "#fca5a5", zone: "rack", slot: 3 },
+      { id: 2, mass: 4, shape: "kettle", size: 48, color: "#f97316", rim: "#fdba74", zone: "right" },
+      { id: 3, mass: 2, shape: "cylinder", size: 42, color: "#f59e0b", rim: "#fde68a", zone: "rack", slot: 1 },
+      { id: 4, mass: 1, shape: "cube", size: 36, color: "#2dd4bf", rim: "#99f6e4", zone: "rack", slot: 2 },
     ];
     this.beamAngle = 0;
     this.beamVelocity = 0;
+    this.balanceHoldTime = 0;
     this.recalculateTotals();
   }
 
@@ -412,6 +410,59 @@ class Game {
     this.drawBalanceBeam(ctx, this.pivotX, this.pivotY);
     this.drawScalePans(ctx);
     this.drawWeights(ctx);
+    this.drawBeginnerGuide(ctx, w);
+  }
+
+  /**
+   * Level 1 two-step interactive tutorial guiding players to move a weight
+   * between platforms and hold the scale balanced.
+   */
+  drawBeginnerGuide(ctx, w) {
+    if (this.state !== "playing" || this.level !== 1) return;
+
+    const stepDone = this.isBalanced;
+    const bannerY = 44;
+    const bannerText = stepDone
+      ? "STEP 2 / 2: Great! Hold still while the scale locks in balance"
+      : "STEP 1 / 2: Drag the 2 kg weight from the rack onto the LEFT platform";
+
+    // Top instruction pill
+    ctx.save();
+    ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+    ctx.strokeStyle = stepDone ? this.cfg.COLORS.safe : this.cfg.COLORS.warn;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(w / 2 - 255, bannerY - 18, 510, 34, 999);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = stepDone ? this.cfg.COLORS.safe : "#fde68a";
+    ctx.font = "700 13px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(bannerText, w / 2, bannerY - 1);
+
+    // Subtle pulsing curved arrow during Step 1 when not dragging
+    if (!stepDone && !this.dragging) {
+      const targetWeight = this.weights.find((item) => item.zone === "rack" && item.mass === 2);
+      if (targetWeight) {
+        const from = this.getWeightPosition(targetWeight);
+        const pans = this.getPanCenters();
+        const toX = pans.left.x;
+        const toY = pans.left.y - 44;
+        const pulse = 0.55 + Math.sin(performance.now() * 0.006) * 0.3;
+
+        ctx.strokeStyle = `rgba(245, 184, 65, ${pulse})`;
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([7, 6]);
+        ctx.beginPath();
+        ctx.moveTo(from.x, from.y - 30);
+        ctx.quadraticCurveTo(from.x - 110, from.y - 120, toX + 26, toY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
+    ctx.restore();
   }
 
   drawBackground(ctx, w, h) {
