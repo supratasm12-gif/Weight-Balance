@@ -50,13 +50,13 @@ class Game {
 
   initWeights() {
     this.weights = [
-      { id: 1, mass: 2, size: 40, color: "#0ea5e9", rim: "#7dd3fc", zone: "left" },
-      { id: 2, mass: 1, size: 34, color: "#2dd4bf", rim: "#99f6e4", zone: "left" },
-      { id: 3, mass: 4, size: 48, color: "#f97316", rim: "#fdba74", zone: "right" },
-      { id: 4, mass: 1, size: 34, color: "#2dd4bf", rim: "#99f6e4", zone: "rack", slot: 0 },
-      { id: 5, mass: 2, size: 40, color: "#f59e0b", rim: "#fde68a", zone: "rack", slot: 1 },
-      { id: 6, mass: 3, size: 44, color: "#0ea5e9", rim: "#7dd3fc", zone: "rack", slot: 2 },
-      { id: 7, mass: 5, size: 52, color: "#ef4444", rim: "#fca5a5", zone: "rack", slot: 3 },
+      { id: 1, mass: 2, shape: "cylinder", size: 42, color: "#f59e0b", rim: "#fde68a", zone: "left" },
+      { id: 2, mass: 1, shape: "cube", size: 36, color: "#2dd4bf", rim: "#99f6e4", zone: "left" },
+      { id: 3, mass: 4, shape: "kettle", size: 48, color: "#f97316", rim: "#fdba74", zone: "right" },
+      { id: 4, mass: 1, shape: "cube", size: 36, color: "#2dd4bf", rim: "#99f6e4", zone: "rack", slot: 0 },
+      { id: 5, mass: 2, shape: "cylinder", size: 42, color: "#f59e0b", rim: "#fde68a", zone: "rack", slot: 1 },
+      { id: 6, mass: 3, shape: "hex", size: 46, color: "#0ea5e9", rim: "#7dd3fc", zone: "rack", slot: 2 },
+      { id: 7, mass: 5, shape: "anvil", size: 54, color: "#ef4444", rim: "#fca5a5", zone: "rack", slot: 3 },
     ];
     this.beamAngle = 0;
     this.beamVelocity = 0;
@@ -625,62 +625,128 @@ class Game {
   }
 
   drawWeights(ctx) {
-    // Draw non-dragged weights first so the dragged block renders on top
+    // Draw non-dragged weights first so the dragged object renders on top
     for (const w of this.weights) {
       if (w === this.dragging) continue;
       const pos = this.getWeightPosition(w);
-      this.drawWeightBlock(ctx, pos.x, pos.y, w.size, w.mass, w.color, w.rim, false);
+      this.drawWeightBlock(ctx, pos.x, pos.y, w, false);
     }
     if (this.dragging) {
       const w = this.dragging;
-      this.drawWeightBlock(ctx, w.dragX, w.dragY, w.size, w.mass, w.color, w.rim, true);
+      this.drawWeightBlock(ctx, w.dragX, w.dragY, w, true);
     }
   }
 
-  drawWeightBlock(ctx, cx, cy, size, mass, color, rim, isDragging) {
+  drawWeightBlock(ctx, cx, cy, weight, isDragging) {
+    const { size, mass, color, rim, shape = "cube" } = weight;
     const half = size / 2;
 
     ctx.save();
     if (isDragging) {
       ctx.translate(cx, cy);
-      ctx.scale(1.08, 1.08);
+      ctx.scale(1.09, 1.09);
       ctx.translate(-cx, -cy);
     }
 
-    // Handle loop
-    ctx.strokeStyle = rim;
-    ctx.lineWidth = 3;
+    const strokeColor = isDragging ? "#ffffff" : rim;
+    const strokeW = isDragging ? 2.5 : 2;
+    const shadowOffsetX = isDragging ? 6 : 2;
+    const shadowOffsetY = isDragging ? 10 : 4;
+
+    const drawShapePath = (ox = 0, oy = 0) => {
+      const x = cx + ox;
+      const y = cy + oy;
+      ctx.beginPath();
+      if (shape === "cylinder") {
+        // Vertical brass canister / cylinder weight
+        ctx.roundRect(x - half * 0.86, y - half, size * 0.86, size, 10);
+      } else if (shape === "hex") {
+        // Machined hexagonal weight
+        const r = half * 1.04;
+        for (let i = 0; i < 6; i++) {
+          const a = (Math.PI / 3) * i - Math.PI / 6;
+          const px = x + Math.cos(a) * r;
+          const py = y + Math.sin(a) * r;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+      } else if (shape === "kettle") {
+        // Trapezoidal iron bell weight
+        ctx.moveTo(x - half * 0.68, y - half * 0.85);
+        ctx.lineTo(x + half * 0.68, y - half * 0.85);
+        ctx.lineTo(x + half, y + half);
+        ctx.lineTo(x - half, y + half);
+        ctx.closePath();
+      } else if (shape === "anvil") {
+        // Heavy stepped anvil block
+        ctx.moveTo(x - half * 0.78, y - half);
+        ctx.lineTo(x + half * 0.78, y - half);
+        ctx.lineTo(x + half * 0.9, y + half * 0.15);
+        ctx.lineTo(x + half, y + half);
+        ctx.lineTo(x - half, y + half);
+        ctx.lineTo(x - half * 0.9, y + half * 0.15);
+        ctx.closePath();
+      } else {
+        // Light cube weight
+        ctx.roundRect(x - half, y - half, size, size, 8);
+      }
+    };
+
+    // Handle loop on top
+    ctx.strokeStyle = strokeColor;
+    ctx.lineWidth = shape === "anvil" ? 4 : 3;
     ctx.beginPath();
-    ctx.arc(cx, cy - half, Math.max(6, size * 0.18), Math.PI, 0);
+    ctx.arc(cx, cy - half + (shape === "kettle" ? 3 : 0), Math.max(7, size * 0.2), Math.PI, 0);
     ctx.stroke();
 
     // Contact shadow
-    ctx.fillStyle = isDragging ? "rgba(2, 6, 23, 0.5)" : "rgba(2, 6, 23, 0.35)";
-    ctx.beginPath();
-    ctx.roundRect(cx - half + (isDragging ? 6 : 2), cy - half + (isDragging ? 10 : 4), size, size, 8);
+    ctx.fillStyle = isDragging ? "rgba(2, 6, 23, 0.52)" : "rgba(2, 6, 23, 0.36)";
+    drawShapePath(shadowOffsetX, shadowOffsetY);
     ctx.fill();
 
-    // Body
+    // Main body
     ctx.fillStyle = color;
-    ctx.strokeStyle = isDragging ? "#ffffff" : rim;
-    ctx.lineWidth = isDragging ? 2.5 : 2;
-    ctx.beginPath();
-    ctx.roundRect(cx - half, cy - half, size, size, 8);
+    ctx.strokeStyle = strokeColor;
+    ctx.lineWidth = strokeW;
+    drawShapePath(0, 0);
     ctx.fill();
     ctx.stroke();
 
-    // Top specular highlight
-    ctx.fillStyle = "rgba(255, 255, 255, 0.24)";
+    // Shape-specific surface detail
+    if (shape === "cylinder") {
+      ctx.fillStyle = "rgba(255, 255, 255, 0.2)";
+      ctx.fillRect(cx - half * 0.78, cy - half + 5, size * 0.78, 5);
+      ctx.fillStyle = "rgba(15, 23, 42, 0.28)";
+      ctx.fillRect(cx - half * 0.78, cy + half - 10, size * 0.78, 5);
+    } else if (shape === "anvil") {
+      ctx.fillStyle = "rgba(15, 23, 42, 0.4)";
+      ctx.beginPath();
+      ctx.arc(cx - half * 0.62, cy + half * 0.62, 2.5, 0, Math.PI * 2);
+      ctx.arc(cx + half * 0.62, cy + half * 0.62, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = "rgba(255, 255, 255, 0.22)";
+      ctx.beginPath();
+      ctx.roundRect(cx - half * 0.62, cy - half * 0.82, size * 0.62, 5, 3);
+      ctx.fill();
+    }
+
+    // High-contrast weight value pill
+    const label = `${mass} kg`;
+    ctx.font = `800 ${Math.max(10, Math.round(size * 0.26))}px system-ui, sans-serif`;
+    const pillW = Math.max(30, size * 0.76);
+    const pillH = Math.max(16, size * 0.36);
+
+    ctx.fillStyle = "rgba(15, 23, 42, 0.82)";
     ctx.beginPath();
-    ctx.roundRect(cx - half + 4, cy - half + 3, size - 8, 6, 3);
+    ctx.roundRect(cx - pillW / 2, cy - pillH / 2 + 2, pillW, pillH, 5);
     ctx.fill();
 
-    // Mass label
-    ctx.fillStyle = "#0f172a";
-    ctx.font = `800 ${Math.max(11, Math.round(size * 0.32))}px system-ui, sans-serif`;
+    ctx.fillStyle = "#f8fafc";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(`${mass}kg`, cx, cy + 2);
+    ctx.fillText(label, cx, cy + 2.5);
 
     ctx.restore();
   }
