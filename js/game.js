@@ -59,11 +59,11 @@ class Game {
     this.targetMassEach = null;
 
     if (level === 5) {
-      // Challenging Master Scale: two simultaneous targets (6 kg on BOTH sides) + dynamic hazards
+      // Level 5 (Expert): Two simultaneous targets (6 kg EACH) + fast dynamic hazards
       this.targetMassEach = 6;
       this.obstacles = [
-        { type: "barrier", x: 318, y: 120, w: 22, h: 88, moveY: 58, baseY: 126, speed: 2.2 },
-        { type: "bumper", x: 640, y: 168, r: 22, moveX: 64, baseX: 636, speed: 2.5 },
+        { type: "barrier", x: 318, y: 120, w: 22, h: 88, moveY: 64, baseY: 128, speed: 2.5 },
+        { type: "bumper", x: 640, y: 168, r: 22, moveX: 72, baseX: 636, speed: 2.8 },
       ];
       this.weights = [
         { id: 1, mass: 2, shape: "cylinder", size: 42, color: "#f59e0b", rim: "#fde68a", zone: "left" },
@@ -73,17 +73,48 @@ class Game {
         { id: 5, mass: 1, shape: "cube", size: 36, color: "#2dd4bf", rim: "#99f6e4", zone: "rack", slot: 2 },
         { id: 6, mass: 4, shape: "kettle", size: 48, color: "#f97316", rim: "#fdba74", zone: "rack", slot: 3 },
       ];
-    } else if (level >= 2) {
+    } else if (level === 4) {
+      // Level 4 (Hard): Dual moving barriers + fast bumper, target 7 kg EACH
+      this.targetMassEach = 7;
       this.obstacles = [
-        { type: "barrier", x: 312, y: 112, w: 20, h: 94 },
-        { type: "bumper", x: 644, y: 162, r: 20 },
+        { type: "barrier", x: 298, y: 112, w: 20, h: 86, moveY: 54, baseY: 132, speed: 2.1 },
+        { type: "barrier", x: 644, y: 112, w: 20, h: 86, moveY: -54, baseY: 132, speed: 2.1 },
+        { type: "bumper", x: 480, y: 108, r: 20, moveX: 88, baseX: 480, speed: 2.3 },
       ];
       this.weights = [
         { id: 1, mass: 3, shape: "hex", size: 46, color: "#0ea5e9", rim: "#7dd3fc", zone: "left" },
         { id: 2, mass: 5, shape: "anvil", size: 54, color: "#ef4444", rim: "#fca5a5", zone: "right" },
         { id: 3, mass: 2, shape: "cylinder", size: 42, color: "#f59e0b", rim: "#fde68a", zone: "rack", slot: 0 },
-        { id: 4, mass: 1, shape: "cube", size: 36, color: "#2dd4bf", rim: "#99f6e4", zone: "rack", slot: 1 },
-        { id: 5, mass: 4, shape: "kettle", size: 48, color: "#f97316", rim: "#fdba74", zone: "rack", slot: 2 },
+        { id: 4, mass: 4, shape: "kettle", size: 48, color: "#f97316", rim: "#fdba74", zone: "rack", slot: 1 },
+        { id: 5, mass: 2, shape: "cylinder", size: 42, color: "#f59e0b", rim: "#fde68a", zone: "rack", slot: 2 },
+        { id: 6, mass: 3, shape: "hex", size: 46, color: "#0ea5e9", rim: "#7dd3fc", zone: "rack", slot: 3 },
+      ];
+    } else if (level === 3) {
+      // Level 3 (Medium): Moving barrier + bumper, target 5 kg EACH
+      this.targetMassEach = 5;
+      this.obstacles = [
+        { type: "barrier", x: 312, y: 118, w: 20, h: 88, moveY: 46, baseY: 130, speed: 1.6 },
+        { type: "bumper", x: 644, y: 162, r: 20, moveX: 52, baseX: 640, speed: 1.8 },
+      ];
+      this.weights = [
+        { id: 1, mass: 2, shape: "cylinder", size: 42, color: "#f59e0b", rim: "#fde68a", zone: "left" },
+        { id: 2, mass: 4, shape: "kettle", size: 48, color: "#f97316", rim: "#fdba74", zone: "right" },
+        { id: 3, mass: 1, shape: "cube", size: 36, color: "#2dd4bf", rim: "#99f6e4", zone: "rack", slot: 0 },
+        { id: 4, mass: 3, shape: "hex", size: 46, color: "#0ea5e9", rim: "#7dd3fc", zone: "rack", slot: 1 },
+        { id: 5, mass: 1, shape: "cube", size: 36, color: "#2dd4bf", rim: "#99f6e4", zone: "rack", slot: 2 },
+      ];
+    } else if (level === 2) {
+      // Level 2 (Easy): Counterweight puzzle with a gently moving bumper
+      this.obstacles = [
+        { type: "barrier", x: 312, y: 112, w: 20, h: 94 },
+        { type: "bumper", x: 644, y: 162, r: 20, moveY: 36, baseY: 158, speed: 1.4 },
+      ];
+      this.weights = [
+        { id: 1, mass: 1, shape: "cube", size: 36, color: "#2dd4bf", rim: "#99f6e4", zone: "left" },
+        { id: 2, mass: 5, shape: "anvil", size: 54, color: "#ef4444", rim: "#fca5a5", zone: "right" },
+        { id: 3, mass: 2, shape: "cylinder", size: 42, color: "#f59e0b", rim: "#fde68a", zone: "rack", slot: 0 },
+        { id: 4, mass: 2, shape: "cylinder", size: 42, color: "#f59e0b", rim: "#fde68a", zone: "rack", slot: 1 },
+        { id: 5, mass: 3, shape: "hex", size: 46, color: "#0ea5e9", rim: "#7dd3fc", zone: "rack", slot: 2 },
       ];
     } else {
       // Level 1: Simple two-step beginner layout with static obstacles
