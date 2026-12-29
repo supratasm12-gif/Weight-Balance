@@ -53,6 +53,8 @@ document.addEventListener("DOMContentLoaded", () => {
   // Settings inputs
   const settingSfx = document.getElementById("setting-sfx");
   const settingMusic = document.getElementById("setting-music");
+  const settingVolume = document.getElementById("setting-volume");
+  const settingVolumeVal = document.getElementById("setting-volume-val");
   const settingGrid = document.getElementById("setting-grid");
   const settingSensitivity = document.getElementById("setting-sensitivity");
   const settingSensitivityVal = document.getElementById("setting-sensitivity-val");
@@ -242,16 +244,20 @@ document.addEventListener("DOMContentLoaded", () => {
   const saved = loadSettings();
   if (typeof saved.sfx === "boolean") settingSfx.checked = saved.sfx;
   if (typeof saved.music === "boolean") settingMusic.checked = saved.music;
+  if (typeof saved.volume === "number" && settingVolume) settingVolume.value = String(saved.volume);
   if (typeof saved.showGrid === "boolean") settingGrid.checked = saved.showGrid;
   if (typeof saved.sensitivity === "number") settingSensitivity.value = String(saved.sensitivity);
 
   const syncSettings = () => {
+    const volume = settingVolume ? parseInt(settingVolume.value, 10) : 80;
     const next = {
       sfx: settingSfx.checked,
       music: settingMusic.checked,
+      volume: Number.isNaN(volume) ? 80 : volume,
       showGrid: settingGrid.checked,
       sensitivity: parseFloat(settingSensitivity.value) || 1.0,
     };
+    if (settingVolumeVal) settingVolumeVal.textContent = `${next.volume}%`;
     settingSensitivityVal.textContent = `${next.sensitivity.toFixed(1)}×`;
     game.applySettings(next);
     try {
@@ -263,6 +269,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   settingSfx.addEventListener("change", syncSettings);
   settingMusic.addEventListener("change", syncSettings);
+  if (settingVolume) settingVolume.addEventListener("input", syncSettings);
   settingGrid.addEventListener("change", syncSettings);
   settingSensitivity.addEventListener("input", syncSettings);
   syncSettings();

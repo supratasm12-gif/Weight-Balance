@@ -155,6 +155,13 @@
                 <span>Background Music</span>
                 <input type="checkbox" id="setting-music" checked />
               </label>
+              <label class="setting-row setting-row--stack">
+                <div class="setting-row__head">
+                  <span>Master Volume</span>
+                  <span id="setting-volume-val">80%</span>
+                </div>
+                <input type="range" id="setting-volume" min="0" max="100" step="5" value="80" />
+              </label>
               <label class="setting-row">
                 <span>Show Blueprint Grid</span>
                 <input type="checkbox" id="setting-grid" checked />
@@ -168,7 +175,7 @@
               </label>
             </div>
             <div class="overlay__footer">
-              <button class="btn btn--primary" id="btn-close-settings" type="button">Done</button>
+              <button class="btn btn--primary" id="btn-close-settings" type="button">Back</button>
             </div>
           </div>
         </div>
