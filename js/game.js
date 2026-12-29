@@ -38,8 +38,11 @@ class Game {
       { type: "bumper", x: 644, y: 162, r: 20 },
     ];
 
-    // Draggable weight objects
+    // Draggable weight objects & cached platform totals
     this.weights = [];
+    this.leftTotal = 0;
+    this.rightTotal = 0;
+    this.isBalanced = false;
     this.dragging = null;
     this.dragOffsetX = 0;
     this.dragOffsetY = 0;
@@ -60,6 +63,16 @@ class Game {
     ];
     this.beamAngle = 0;
     this.beamVelocity = 0;
+    this.recalculateTotals();
+  }
+
+  /**
+   * Automatically recalculates total weight on both platforms and balance state.
+   */
+  recalculateTotals() {
+    this.leftTotal = this.getTotalMass("left");
+    this.rightTotal = this.getTotalMass("right");
+    this.isBalanced = this.leftTotal === this.rightTotal && this.leftTotal > 0;
   }
 
   startLoop() {
@@ -184,6 +197,7 @@ class Game {
         this.dragOffsetX = vx - pos.x;
         this.dragOffsetY = vy - pos.y;
         this.updateHoverZone(pos.x, pos.y);
+        this.recalculateTotals();
         return true;
       }
     }
@@ -249,6 +263,7 @@ class Game {
     }
     this.dragging = null;
     this.hoverZone = null;
+    this.recalculateTotals();
   }
 
   update(dt) {
@@ -266,8 +281,8 @@ class Game {
       this.dragging.dragY += (this.dragging.targetDragY - this.dragging.dragY) * follow;
     }
 
-    const leftMass = this.getTotalMass("left");
-    const rightMass = this.getTotalMass("right");
+    const leftMass = this.leftTotal;
+    const rightMass = this.rightTotal;
     const diff = rightMass - leftMass;
 
     // Each 1 kg difference tilts the beam by ~6.5 degrees, clamped to max angle
@@ -589,8 +604,8 @@ class Game {
   drawScalePans(ctx) {
     const { COLORS } = this.cfg;
     const pans = this.getPanCenters();
-    const leftMass = this.getTotalMass("left");
-    const rightMass = this.getTotalMass("right");
+    const leftMass = this.leftTotal;
+    const rightMass = this.rightTotal;
 
     const drawPan = (pan, label, mass, isHovered) => {
       const halfW = this.panWidth / 2;
