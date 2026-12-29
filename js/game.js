@@ -43,6 +43,8 @@ class Game {
     this.leftTotal = 0;
     this.rightTotal = 0;
     this.isBalanced = false;
+    this.balanceHoldTime = 0;
+    this.balanceHoldRequired = 1.2; // seconds beam must stay level & settled
     this.dragging = null;
     this.dragOffsetX = 0;
     this.dragOffsetY = 0;
@@ -73,6 +75,9 @@ class Game {
     this.leftTotal = this.getTotalMass("left");
     this.rightTotal = this.getTotalMass("right");
     this.isBalanced = this.leftTotal === this.rightTotal && this.leftTotal > 0;
+    if (!this.isBalanced) {
+      this.balanceHoldTime = 0;
+    }
   }
 
   startLoop() {
@@ -312,6 +317,31 @@ class Game {
 
     const deg = (this.beamAngle * 180) / Math.PI;
     this.ui.updateHud(this.score, deg, this.level);
+
+    // Accurate balance detection: exact mass match, not empty, settled & not dragging
+    const settledLevel =
+      this.isBalanced &&
+      !this.dragging &&
+      Math.abs(this.beamAngle) <= this.cfg.BEAM_SAFE_ANGLE &&
+      Math.abs(this.beamVelocity) < 0.12;
+
+    if (settledLevel) {
+      this.balanceHoldTime += dt;
+      if (this.balanceHoldTime >= this.balanceHoldRequired) {
+        this.balanceHoldTime = this.balanceHoldRequired;
+        this.score += 100 * this.level;
+        this.state = "complete";
+        this.ui.updateHud(this.score, deg, this.level);
+        this.ui.setState("complete", {
+          level: this.level,
+          leftTotal: this.leftTotal,
+          rightTotal: this.rightTotal,
+          score: this.score,
+        });
+      }
+    } else {
+      this.balanceHoldTime = Math.max(0, this.balanceHoldTime - dt * 2.5);
+    }
   }
 
   render() {
@@ -501,11 +531,28 @@ class Game {
     ctx.stroke();
 
     // Balance status badge
-    ctx.fillStyle = isBalanced ? COLORS.safe : COLORS.warn;
+    const holdRatio = Math.min(1, this.balanceHoldTime / this.balanceHoldRequired);
+    if (holdRatio > 0 && this.state === "playing") {
+      ctx.strokeStyle = COLORS.safe;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(0, 0, 26, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * holdRatio);
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = isBalanced && this.isBalanced ? COLORS.safe : COLORS.warn;
     ctx.font = "800 12px system-ui, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(isBalanced ? "BALANCED" : "UNBALANCED", 0, -radius - 18);
+    const badgeText =
+      this.state === "complete"
+        ? "LOCKED & BALANCED"
+        : holdRatio > 0
+          ? `HOLDING ${Math.round(holdRatio * 100)}%`
+          : this.isBalanced
+            ? "BALANCED"
+            : "UNBALANCED";
+    ctx.fillText(badgeText, 0, -radius - 18);
 
     ctx.restore();
   }

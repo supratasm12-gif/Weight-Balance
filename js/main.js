@@ -17,8 +17,13 @@ document.addEventListener("DOMContentLoaded", () => {
   const overlayHowto = document.getElementById("overlay-howto");
   const overlaySettings = document.getElementById("overlay-settings");
   const overlayPause = document.getElementById("overlay-pause");
+  const overlayComplete = document.getElementById("overlay-complete");
+  const completeSummary = document.getElementById("complete-summary");
 
   // Buttons
+  const btnNextLevel = document.getElementById("btn-next-level");
+  const btnReplayLevel = document.getElementById("btn-replay-level");
+  const btnMenuComplete = document.getElementById("btn-menu-complete");
   const btnStart = document.getElementById("btn-start");
   const btnOpenLevels = document.getElementById("btn-open-levels");
   const btnOpenHowto = document.getElementById("btn-open-howto");
@@ -59,6 +64,7 @@ document.addEventListener("DOMContentLoaded", () => {
     overlayHowto.classList.add("overlay--hidden");
     overlaySettings.classList.add("overlay--hidden");
     overlayPause.classList.add("overlay--hidden");
+    overlayComplete.classList.add("overlay--hidden");
   };
 
   const showOverlay = (el) => {
@@ -72,14 +78,26 @@ document.addEventListener("DOMContentLoaded", () => {
       hudTilt.textContent = `${tiltDeg.toFixed(1)}°`;
       hudLevel.textContent = String(level);
     },
-    setState(state) {
+    setState(state, info) {
       hideAllOverlays();
       if (state === "menu") overlayMenu.classList.remove("overlay--hidden");
       if (state === "paused") overlayPause.classList.remove("overlay--hidden");
-      btnPause.disabled = state === "menu";
+      if (state === "complete") {
+        overlayComplete.classList.remove("overlay--hidden");
+        if (info) {
+          completeSummary.textContent = `Level ${info.level} balanced at ${info.leftTotal} kg = ${info.rightTotal} kg. Score: ${info.score}`;
+        }
+      }
+      btnPause.disabled = state === "menu" || state === "complete";
       btnPause.textContent = state === "paused" ? "Resume" : "Pause";
       statusText.textContent =
-        state === "playing" ? "Playing" : state === "paused" ? "Paused" : "Ready";
+        state === "playing"
+          ? "Playing"
+          : state === "paused"
+            ? "Paused"
+            : state === "complete"
+              ? "Balanced!"
+              : "Ready";
     },
   };
 
@@ -161,6 +179,17 @@ document.addEventListener("DOMContentLoaded", () => {
     game.reset();
     game.startGame(currentLevel);
   });
+  btnNextLevel.addEventListener("click", () => {
+    const nextLevel = Math.min(LEVELS.length, game.level + 1);
+    game.reset();
+    game.startGame(nextLevel);
+  });
+  btnReplayLevel.addEventListener("click", () => {
+    const currentLevel = game.level;
+    game.reset();
+    game.startGame(currentLevel);
+  });
+  btnMenuComplete.addEventListener("click", () => game.reset());
 
   // Keyboard controls
   window.addEventListener("keydown", (e) => {
