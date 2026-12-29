@@ -32,11 +32,12 @@ class Game {
     this.panWidth = 148;
     this.panHeight = 16;
 
+    // Level target mass (null = any equal non-zero balance)
+    this.targetMassEach = null;
+    this.hazardTime = 0;
+
     // Obstacles in the puzzle space
-    this.obstacles = [
-      { type: "barrier", x: 312, y: 112, w: 20, h: 94 },
-      { type: "bumper", x: 644, y: 162, r: 20 },
-    ];
+    this.obstacles = [];
 
     // Draggable weight objects & cached platform totals
     this.weights = [];
@@ -50,16 +51,54 @@ class Game {
     this.dragOffsetY = 0;
     this.hoverZone = null; // "left" | "right" | "rack" | null
 
-    this.initWeights();
+    this.initWeights(1);
   }
 
-  initWeights() {
-    this.weights = [
-      { id: 1, mass: 2, shape: "cylinder", size: 42, color: "#f59e0b", rim: "#fde68a", zone: "left" },
-      { id: 2, mass: 4, shape: "kettle", size: 48, color: "#f97316", rim: "#fdba74", zone: "right" },
-      { id: 3, mass: 2, shape: "cylinder", size: 42, color: "#f59e0b", rim: "#fde68a", zone: "rack", slot: 1 },
-      { id: 4, mass: 1, shape: "cube", size: 36, color: "#2dd4bf", rim: "#99f6e4", zone: "rack", slot: 2 },
-    ];
+  initWeights(level = this.level) {
+    this.hazardTime = 0;
+    this.targetMassEach = null;
+
+    if (level === 5) {
+      // Challenging Master Scale: two simultaneous targets (6 kg on BOTH sides) + dynamic hazards
+      this.targetMassEach = 6;
+      this.obstacles = [
+        { type: "barrier", x: 318, y: 120, w: 22, h: 88, moveY: 58, baseY: 126, speed: 2.2 },
+        { type: "bumper", x: 640, y: 168, r: 22, moveX: 64, baseX: 636, speed: 2.5 },
+      ];
+      this.weights = [
+        { id: 1, mass: 2, shape: "cylinder", size: 42, color: "#f59e0b", rim: "#fde68a", zone: "left" },
+        { id: 2, mass: 5, shape: "anvil", size: 54, color: "#ef4444", rim: "#fca5a5", zone: "right" },
+        { id: 3, mass: 1, shape: "cube", size: 36, color: "#2dd4bf", rim: "#99f6e4", zone: "rack", slot: 0 },
+        { id: 4, mass: 3, shape: "hex", size: 46, color: "#0ea5e9", rim: "#7dd3fc", zone: "rack", slot: 1 },
+        { id: 5, mass: 1, shape: "cube", size: 36, color: "#2dd4bf", rim: "#99f6e4", zone: "rack", slot: 2 },
+        { id: 6, mass: 4, shape: "kettle", size: 48, color: "#f97316", rim: "#fdba74", zone: "rack", slot: 3 },
+      ];
+    } else if (level >= 2) {
+      this.obstacles = [
+        { type: "barrier", x: 312, y: 112, w: 20, h: 94 },
+        { type: "bumper", x: 644, y: 162, r: 20 },
+      ];
+      this.weights = [
+        { id: 1, mass: 3, shape: "hex", size: 46, color: "#0ea5e9", rim: "#7dd3fc", zone: "left" },
+        { id: 2, mass: 5, shape: "anvil", size: 54, color: "#ef4444", rim: "#fca5a5", zone: "right" },
+        { id: 3, mass: 2, shape: "cylinder", size: 42, color: "#f59e0b", rim: "#fde68a", zone: "rack", slot: 0 },
+        { id: 4, mass: 1, shape: "cube", size: 36, color: "#2dd4bf", rim: "#99f6e4", zone: "rack", slot: 1 },
+        { id: 5, mass: 4, shape: "kettle", size: 48, color: "#f97316", rim: "#fdba74", zone: "rack", slot: 2 },
+      ];
+    } else {
+      // Level 1: Simple two-step beginner layout with static obstacles
+      this.obstacles = [
+        { type: "barrier", x: 312, y: 112, w: 20, h: 94 },
+        { type: "bumper", x: 644, y: 162, r: 20 },
+      ];
+      this.weights = [
+        { id: 1, mass: 2, shape: "cylinder", size: 42, color: "#f59e0b", rim: "#fde68a", zone: "left" },
+        { id: 2, mass: 4, shape: "kettle", size: 48, color: "#f97316", rim: "#fdba74", zone: "right" },
+        { id: 3, mass: 2, shape: "cylinder", size: 42, color: "#f59e0b", rim: "#fde68a", zone: "rack", slot: 1 },
+        { id: 4, mass: 1, shape: "cube", size: 36, color: "#2dd4bf", rim: "#99f6e4", zone: "rack", slot: 2 },
+      ];
+    }
+
     this.beamAngle = 0;
     this.beamVelocity = 0;
     this.balanceHoldTime = 0;
@@ -72,7 +111,11 @@ class Game {
   recalculateTotals() {
     this.leftTotal = this.getTotalMass("left");
     this.rightTotal = this.getTotalMass("right");
-    this.isBalanced = this.leftTotal === this.rightTotal && this.leftTotal > 0;
+    const equalNonZero = this.leftTotal === this.rightTotal && this.leftTotal > 0;
+    const targetMet =
+      this.targetMassEach === null ||
+      (this.leftTotal === this.targetMassEach && this.rightTotal === this.targetMassEach);
+    this.isBalanced = equalNonZero && targetMet;
     if (!this.isBalanced) {
       this.balanceHoldTime = 0;
     }
@@ -94,6 +137,7 @@ class Game {
 
   startGame(level = this.level) {
     this.level = level;
+    this.initWeights(level);
     this.state = "playing";
     this.ui.updateHud(this.score, (this.beamAngle * 180) / Math.PI, this.level);
     this.ui.setState("playing");
@@ -331,6 +375,17 @@ class Game {
     }
     if (this.state !== "playing") return;
 
+    // Update dynamic moving hazards (active on Level 5)
+    this.hazardTime += dt;
+    for (const obs of this.obstacles) {
+      if (obs.moveY) {
+        obs.y = obs.baseY + Math.sin(this.hazardTime * obs.speed) * obs.moveY;
+      }
+      if (obs.moveX) {
+        obs.x = obs.baseX + Math.sin(this.hazardTime * obs.speed) * obs.moveX;
+      }
+    }
+
     // Smoothly interpolate dragged weight toward pointer position
     if (this.dragging) {
       const follow = 1 - Math.exp(-28 * dt);
@@ -418,7 +473,39 @@ class Game {
    * between platforms and hold the scale balanced.
    */
   drawBeginnerGuide(ctx, w) {
-    if (this.state !== "playing" || this.level !== 1) return;
+    if (this.state !== "playing") return;
+
+    // Level 5 dual-target challenge banner
+    if (this.targetMassEach !== null) {
+      const equalOk = this.leftTotal === this.rightTotal && this.leftTotal > 0;
+      const massOk =
+        this.leftTotal === this.targetMassEach && this.rightTotal === this.targetMassEach;
+      const bothOk = equalOk && massOk;
+      const bannerY = 44;
+
+      ctx.save();
+      ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+      ctx.strokeStyle = bothOk ? this.cfg.COLORS.safe : this.cfg.COLORS.warn;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(w / 2 - 265, bannerY - 18, 530, 34, 999);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = bothOk ? this.cfg.COLORS.safe : "#fde68a";
+      ctx.font = "700 12.5px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      const t1 = equalOk ? "✓ LEFT = RIGHT" : "○ LEFT = RIGHT";
+      const t2 = massOk
+        ? `✓ ${this.targetMassEach} kg EACH`
+        : `○ ${this.targetMassEach} kg EACH`;
+      ctx.fillText(`TARGETS:   ${t1}   |   ${t2}   (Watch moving hazards!)`, w / 2, bannerY - 1);
+      ctx.restore();
+      return;
+    }
+
+    if (this.level !== 1) return;
 
     const stepDone = this.isBalanced;
     const bannerY = 44;
