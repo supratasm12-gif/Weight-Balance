@@ -236,12 +236,66 @@ class Game {
 
   handlePointerMove(vx, vy) {
     if (!this.dragging) return;
-    // Clamp inside logical playfield so objects can't be dragged off-screen
-    const tx = Math.max(30, Math.min(this.cfg.VIRTUAL_WIDTH - 30, vx - this.dragOffsetX));
-    const ty = Math.max(30, Math.min(this.cfg.VIRTUAL_HEIGHT - 24, vy - this.dragOffsetY));
-    this.dragging.targetDragX = tx;
-    this.dragging.targetDragY = ty;
-    this.updateHoverZone(tx, ty);
+    const rawX = vx - this.dragOffsetX;
+    const rawY = vy - this.dragOffsetY;
+    const resolved = this.resolveDragCollisions(this.dragging, rawX, rawY);
+    this.dragging.targetDragX = resolved.x;
+    this.dragging.targetDragY = resolved.y;
+    this.updateHoverZone(resolved.x, resolved.y);
+  }
+
+  /**
+   * Prevents dragged objects from leaving the game area or passing through
+   * solid obstacles (barriers, bumpers) and platform bodies.
+   */
+  resolveDragCollisions(weight, x, y) {
+    const half = weight.size / 2;
+    const margin = 20;
+    const groundY = this.cfg.VIRTUAL_HEIGHT - 78;
+
+    // 1. Clamp strictly inside the inner workshop boundaries
+    x = Math.max(margin + half, Math.min(this.cfg.VIRTUAL_WIDTH - margin - half, x));
+    y = Math.max(margin + half, Math.min(groundY - half, y));
+
+    // 2. Resolve collisions against solid obstacles
+    for (const obs of this.obstacles) {
+      if (obs.type === "barrier") {
+        // AABB vs AABB minimum-translation push-out
+        const ox = obs.x + obs.w / 2;
+        const oy = obs.y + obs.h / 2;
+        const dx = x - ox;
+        const dy = y - oy;
+        const overlapX = obs.w / 2 + half - Math.abs(dx);
+        const overlapY = obs.h / 2 + half - Math.abs(dy);
+
+        if (overlapX > 0 && overlapY > 0) {
+          if (overlapX < overlapY) {
+            x += dx >= 0 ? overlapX : -overlapX;
+          } else {
+            y += dy >= 0 ? overlapY : -overlapY;
+          }
+        }
+      } else if (obs.type === "bumper") {
+        // Circle vs Circle radial push-out
+        const dx = x - obs.x;
+        const dy = y - obs.y;
+        const dist = Math.hypot(dx, dy);
+        const minDist = obs.r + half;
+
+        if (dist < minDist) {
+          const nx = dist > 0.001 ? dx / dist : 0;
+          const ny = dist > 0.001 ? dy / dist : -1;
+          x = obs.x + nx * minDist;
+          y = obs.y + ny * minDist;
+        }
+      }
+    }
+
+    // 3. Re-clamp after obstacle push-out so object stays inside game bounds
+    x = Math.max(margin + half, Math.min(this.cfg.VIRTUAL_WIDTH - margin - half, x));
+    y = Math.max(margin + half, Math.min(groundY - half, y));
+
+    return { x, y };
   }
 
   handlePointerUp() {
