@@ -476,11 +476,23 @@ class Game {
       this.beamVelocity *= -0.25;
     }
 
-    // Countdown timer for time-bonus scoring
+    // Countdown timer for time-bonus scoring & lose state
     this.timeLeft = Math.max(0, this.timeLeft - dt);
 
     const deg = (this.beamAngle * 180) / Math.PI;
     this.ui.updateHud(this.score, deg, this.level, this.moves, this.timeLeft);
+
+    if (this.timeLeft <= 0) {
+      this.dragging = null;
+      this.hoverZone = null;
+      this.state = "gameover";
+      this.ui.setState("gameover", {
+        level: this.level,
+        leftTotal: this.leftTotal,
+        rightTotal: this.rightTotal,
+      });
+      return;
+    }
 
     // Accurate balance detection: exact mass match, not empty, settled & not dragging
     // Final Level 5 requires tighter angle (±3°) and a longer 2.0s hold

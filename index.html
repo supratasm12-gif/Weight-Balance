@@ -186,6 +186,20 @@
             </div>
           </div>
         </div>
+
+        <!-- Lose / Time's Up Overlay -->
+        <div class="overlay overlay--hidden" id="overlay-lose" role="dialog" aria-modal="true" aria-labelledby="lose-title">
+          <div class="overlay__card">
+            <h2 class="overlay__title" id="lose-title">Time's Up!</h2>
+            <p class="overlay__text" id="lose-summary">
+              You ran out of time before stabilizing the scale.
+            </p>
+            <div class="overlay__buttons">
+              <button class="btn btn--primary" id="btn-retry-lose" type="button">Retry Level</button>
+              <button class="btn btn--ghost" id="btn-menu-lose" type="button">Main Menu</button>
+            </div>
+          </div>
+        </div>
       </div>
     </main>
 

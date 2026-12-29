@@ -21,11 +21,15 @@ document.addEventListener("DOMContentLoaded", () => {
   const overlayPause = document.getElementById("overlay-pause");
   const overlayComplete = document.getElementById("overlay-complete");
   const completeSummary = document.getElementById("complete-summary");
+  const overlayLose = document.getElementById("overlay-lose");
+  const loseSummary = document.getElementById("lose-summary");
 
   // Buttons
   const btnNextLevel = document.getElementById("btn-next-level");
   const btnReplayLevel = document.getElementById("btn-replay-level");
   const btnMenuComplete = document.getElementById("btn-menu-complete");
+  const btnRetryLose = document.getElementById("btn-retry-lose");
+  const btnMenuLose = document.getElementById("btn-menu-lose");
   const btnStart = document.getElementById("btn-start");
   const btnOpenLevels = document.getElementById("btn-open-levels");
   const btnOpenHowto = document.getElementById("btn-open-howto");
@@ -123,6 +127,7 @@ document.addEventListener("DOMContentLoaded", () => {
     overlaySettings.classList.add("overlay--hidden");
     overlayPause.classList.add("overlay--hidden");
     overlayComplete.classList.add("overlay--hidden");
+    overlayLose.classList.add("overlay--hidden");
   };
 
   const showOverlay = (el) => {
@@ -134,7 +139,11 @@ document.addEventListener("DOMContentLoaded", () => {
     updateHud(score, tiltDeg, level, moves = 0, timeLeft = 60) {
       hudScore.textContent = String(score);
       if (hudMoves) hudMoves.textContent = String(moves);
-      if (hudTime) hudTime.textContent = `${Math.ceil(timeLeft)}s`;
+      if (hudTime) {
+        const secs = Math.ceil(timeLeft);
+        hudTime.textContent = `${secs}s`;
+        hudTime.style.color = secs <= 10 ? "#f87171" : "";
+      }
       hudTilt.textContent = `${tiltDeg.toFixed(1)}°`;
       hudLevel.textContent = String(level);
     },
@@ -161,7 +170,13 @@ document.addEventListener("DOMContentLoaded", () => {
           renderLevelGrid();
         }
       }
-      btnPause.disabled = state === "menu" || state === "complete";
+      if (state === "gameover") {
+        overlayLose.classList.remove("overlay--hidden");
+        if (info) {
+          loseSummary.textContent = `Time expired on Level ${info.level} (LEFT: ${info.leftTotal} kg, RIGHT: ${info.rightTotal} kg).`;
+        }
+      }
+      btnPause.disabled = state === "menu" || state === "complete" || state === "gameover";
       btnPause.textContent = state === "paused" ? "Resume" : "Pause";
       statusText.textContent =
         state === "playing"
@@ -170,7 +185,9 @@ document.addEventListener("DOMContentLoaded", () => {
             ? "Paused"
             : state === "complete"
               ? "Balanced!"
-              : "Ready";
+              : state === "gameover"
+                ? "Time's Up!"
+                : "Ready";
     },
   };
 
@@ -253,6 +270,12 @@ document.addEventListener("DOMContentLoaded", () => {
     game.startGame(currentLevel);
   });
   btnMenuComplete.addEventListener("click", () => game.reset());
+  btnRetryLose.addEventListener("click", () => {
+    const currentLevel = game.level;
+    game.reset();
+    game.startGame(currentLevel);
+  });
+  btnMenuLose.addEventListener("click", () => game.reset());
 
   // Keyboard controls
   window.addEventListener("keydown", (e) => {
