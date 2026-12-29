@@ -7,6 +7,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const frame = document.getElementById("canvas-frame");
 
   const hudScore = document.getElementById("hud-score");
+  const hudMoves = document.getElementById("hud-moves");
+  const hudTime = document.getElementById("hud-time");
   const hudTilt = document.getElementById("hud-tilt");
   const hudLevel = document.getElementById("hud-level");
   const statusText = document.getElementById("status-text");
@@ -129,8 +131,10 @@ document.addEventListener("DOMContentLoaded", () => {
   };
 
   const ui = {
-    updateHud(score, tiltDeg, level) {
+    updateHud(score, tiltDeg, level, moves = 0, timeLeft = 60) {
       hudScore.textContent = String(score);
+      if (hudMoves) hudMoves.textContent = String(moves);
+      if (hudTime) hudTime.textContent = `${Math.ceil(timeLeft)}s`;
       hudTilt.textContent = `${tiltDeg.toFixed(1)}°`;
       hudLevel.textContent = String(level);
     },
@@ -142,9 +146,10 @@ document.addEventListener("DOMContentLoaded", () => {
         overlayComplete.classList.remove("overlay--hidden");
         if (info) {
           const isFinal = info.level === LEVELS.length;
+          const breakdown = `Balance +${info.balanceBonus}  •  Efficiency +${info.efficiencyBonus} (${info.moves} moves)  •  Time +${info.timeBonus} (${info.timeLeft}s left)`;
           completeSummary.textContent = isFinal
-            ? `🏆 Final Challenge Complete! Balanced at ${info.leftTotal} kg = ${info.rightTotal} kg. Final Score: ${info.score}`
-            : `Level ${info.level} balanced at ${info.leftTotal} kg = ${info.rightTotal} kg. Score: ${info.score}`;
+            ? `🏆 Final Challenge Complete! ${info.leftTotal} kg = ${info.rightTotal} kg — ${breakdown} — Total Score: ${info.score}`
+            : `Balanced ${info.leftTotal} kg = ${info.rightTotal} kg — ${breakdown} — Total Score: ${info.score}`;
           btnNextLevel.textContent = isFinal ? "Play Level 1" : "Next Level";
           if (!progress.completed.includes(info.level)) {
             progress.completed.push(info.level);

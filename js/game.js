@@ -15,6 +15,10 @@ class Game {
     this.input = { left: false, right: false };
     this.score = 0;
     this.level = 1;
+    this.moves = 0;
+    this.timeLeft = 60;
+    this.timeLimit = 60;
+    this.parMoves = 2;
     this.beamAngle = 0;
     this.beamVelocity = 0;
     this.idleTime = 0;
@@ -138,6 +142,10 @@ class Game {
     this.beamAngle = 0;
     this.beamVelocity = 0;
     this.balanceHoldTime = 0;
+    this.moves = 0;
+    this.timeLimit = level === 5 ? 90 : level >= 3 ? 75 : 60;
+    this.timeLeft = this.timeLimit;
+    this.parMoves = level === 1 ? 1 : level === 2 ? 2 : level === 3 ? 3 : level === 4 ? 4 : 5;
     this.recalculateTotals();
   }
 
@@ -175,7 +183,13 @@ class Game {
     this.level = level;
     this.initWeights(level);
     this.state = "playing";
-    this.ui.updateHud(this.score, (this.beamAngle * 180) / Math.PI, this.level);
+    this.ui.updateHud(
+      this.score,
+      (this.beamAngle * 180) / Math.PI,
+      this.level,
+      this.moves,
+      this.timeLeft
+    );
     this.ui.setState("playing");
   }
 
@@ -379,6 +393,7 @@ class Game {
   handlePointerUp() {
     if (!this.dragging) return;
     const w = this.dragging;
+    const prevZone = w.zone;
     if (this.hoverZone === "left" || this.hoverZone === "right") {
       w.zone = this.hoverZone;
     } else {
@@ -397,6 +412,9 @@ class Game {
       }
       w.zone = "rack";
       w.slot = slot;
+    }
+    if (w.zone !== prevZone) {
+      this.moves += 1;
     }
     this.dragging = null;
     this.hoverZone = null;
@@ -458,8 +476,11 @@ class Game {
       this.beamVelocity *= -0.25;
     }
 
+    // Countdown timer for time-bonus scoring
+    this.timeLeft = Math.max(0, this.timeLeft - dt);
+
     const deg = (this.beamAngle * 180) / Math.PI;
-    this.ui.updateHud(this.score, deg, this.level);
+    this.ui.updateHud(this.score, deg, this.level, this.moves, this.timeLeft);
 
     // Accurate balance detection: exact mass match, not empty, settled & not dragging
     // Final Level 5 requires tighter angle (±3°) and a longer 2.0s hold
@@ -474,14 +495,28 @@ class Game {
       this.balanceHoldTime += dt;
       if (this.balanceHoldTime >= this.balanceHoldRequired) {
         this.balanceHoldTime = this.balanceHoldRequired;
-        this.score += 100 * this.level;
+
+        // Calculate score breakdown: balance + efficiency + remaining time
+        const balanceBonus = 100 * this.level;
+        const extraMoves = Math.max(0, this.moves - this.parMoves);
+        const efficiencyBonus = Math.max(0, 150 - extraMoves * 20);
+        const timeBonus = Math.round(this.timeLeft * 5);
+        const totalEarned = balanceBonus + efficiencyBonus + timeBonus;
+        this.score += totalEarned;
+
         this.state = "complete";
-        this.ui.updateHud(this.score, deg, this.level);
+        this.ui.updateHud(this.score, deg, this.level, this.moves, this.timeLeft);
         this.ui.setState("complete", {
           level: this.level,
           leftTotal: this.leftTotal,
           rightTotal: this.rightTotal,
           score: this.score,
+          balanceBonus,
+          efficiencyBonus,
+          timeBonus,
+          totalEarned,
+          moves: this.moves,
+          timeLeft: Math.ceil(this.timeLeft),
         });
       }
     } else {
