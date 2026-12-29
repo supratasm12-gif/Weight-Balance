@@ -259,6 +259,7 @@ document.addEventListener("DOMContentLoaded", () => {
     };
     if (settingVolumeVal) settingVolumeVal.textContent = `${next.volume}%`;
     settingSensitivityVal.textContent = `${next.sensitivity.toFixed(1)}×`;
+    if (window.soundFX) window.soundFX.configure(next);
     game.applySettings(next);
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
@@ -391,6 +392,14 @@ document.addEventListener("DOMContentLoaded", () => {
   canvas.addEventListener("pointerup", endPointer);
   canvas.addEventListener("pointercancel", endPointer);
   window.addEventListener("pointerup", () => endPointer());
+
+  // Global subtle click SFX for all buttons (respects Sound Effects & Volume settings)
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest("button");
+    if (btn && !btn.disabled && window.soundFX) {
+      window.soundFX.playClick();
+    }
+  });
 
   ui.setState("menu");
   game.startLoop();

@@ -153,6 +153,7 @@ class Game {
    * Automatically recalculates total weight on both platforms and balance state.
    */
   recalculateTotals() {
+    const wasBalanced = this.isBalanced;
     this.leftTotal = this.getTotalMass("left");
     this.rightTotal = this.getTotalMass("right");
     const equalNonZero = this.leftTotal === this.rightTotal && this.leftTotal > 0;
@@ -160,6 +161,9 @@ class Game {
       this.targetMassEach === null ||
       (this.leftTotal === this.targetMassEach && this.rightTotal === this.targetMassEach);
     this.isBalanced = equalNonZero && targetMet;
+    if (this.isBalanced && !wasBalanced && this.state === "playing" && window.soundFX) {
+      window.soundFX.playBalance();
+    }
     if (!this.isBalanced) {
       this.balanceHoldTime = 0;
     }
@@ -299,6 +303,7 @@ class Game {
         this.dragOffsetY = vy - pos.y;
         this.updateHoverZone(pos.x, pos.y);
         this.recalculateTotals();
+        if (window.soundFX) window.soundFX.playPickup();
         return true;
       }
     }
@@ -423,6 +428,7 @@ class Game {
     this.dragging = null;
     this.hoverZone = null;
     this.recalculateTotals();
+    if (window.soundFX) window.soundFX.playDrop();
   }
 
   update(dt) {
@@ -500,6 +506,7 @@ class Game {
       this.dragging = null;
       this.hoverZone = null;
       this.state = "gameover";
+      if (window.soundFX) window.soundFX.playGameOver();
       this.ui.setState("gameover", {
         level: this.level,
         leftTotal: this.leftTotal,
@@ -531,6 +538,7 @@ class Game {
         this.score += totalEarned;
 
         this.state = "complete";
+        if (window.soundFX) window.soundFX.playVictory();
         this.ui.updateHud(this.score, deg, this.level, this.moves, this.timeLeft);
         this.ui.setState("complete", {
           level: this.level,
