@@ -149,40 +149,59 @@ class Game {
     const { COLORS } = this.cfg;
 
     // Soft studio radial gradient
-    const bg = ctx.createRadialGradient(w / 2, h * 0.35, 60, w / 2, h * 0.5, w * 0.72);
+    const bg = ctx.createRadialGradient(w / 2, h * 0.3, 60, w / 2, h * 0.5, w * 0.72);
     bg.addColorStop(0, COLORS.bgTop);
     bg.addColorStop(1, COLORS.bgBottom);
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, w, h);
 
+    // Subtle overhead light cone highlighting the central scale
+    const cone = ctx.createLinearGradient(w / 2, 0, w / 2, h * 0.78);
+    cone.addColorStop(0, "rgba(245, 184, 65, 0.08)");
+    cone.addColorStop(1, "rgba(245, 184, 65, 0)");
+    ctx.fillStyle = cone;
+    ctx.beginPath();
+    ctx.moveTo(w / 2 - 110, 0);
+    ctx.lineTo(w / 2 + 110, 0);
+    ctx.lineTo(w / 2 + 340, h - 68);
+    ctx.lineTo(w / 2 - 340, h - 68);
+    ctx.closePath();
+    ctx.fill();
+
     // Blueprint grid (minor + major lines)
-    if (!this.settings.showGrid) return;
-    const minor = 24;
-    ctx.lineWidth = 1;
+    if (this.settings.showGrid) {
+      const minor = 24;
+      ctx.lineWidth = 1;
 
-    ctx.strokeStyle = COLORS.gridMinor;
-    ctx.beginPath();
-    for (let x = 0; x <= w; x += minor) {
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, h);
-    }
-    for (let y = 0; y <= h; y += minor) {
-      ctx.moveTo(0, y);
-      ctx.lineTo(w, y);
-    }
-    ctx.stroke();
+      ctx.strokeStyle = COLORS.gridMinor;
+      ctx.beginPath();
+      for (let x = 0; x <= w; x += minor) {
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, h);
+      }
+      for (let y = 0; y <= h; y += minor) {
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+      }
+      ctx.stroke();
 
-    ctx.strokeStyle = COLORS.gridMajor;
-    ctx.beginPath();
-    for (let x = 0; x <= w; x += minor * 4) {
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, h);
+      ctx.strokeStyle = COLORS.gridMajor;
+      ctx.beginPath();
+      for (let x = 0; x <= w; x += minor * 4) {
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, h);
+      }
+      for (let y = 0; y <= h; y += minor * 4) {
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+      }
+      ctx.stroke();
     }
-    for (let y = 0; y <= h; y += minor * 4) {
-      ctx.moveTo(0, y);
-      ctx.lineTo(w, y);
-    }
-    ctx.stroke();
+
+    // Subtle inner workshop frame
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.14)";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(18, 18, w - 36, h - 100);
   }
 
   drawPlatforms(ctx, w, h) {
@@ -197,8 +216,17 @@ class Game {
     ctx.fillStyle = COLORS.platformEdge;
     ctx.fillRect(0, groundY + 8, w, 2);
 
-    // Left and right elevated staging platforms
-    const drawSidePlatform = (x, y, pw, ph) => {
+    // Left and right elevated staging platforms with support legs
+    const drawSidePlatform = (x, y, pw, ph, label) => {
+      // Support columns to the floor
+      ctx.fillStyle = "#162030";
+      ctx.strokeStyle = "#334155";
+      ctx.lineWidth = 1.5;
+      for (const lx of [x + 18, x + pw - 30]) {
+        ctx.fillRect(lx, y + ph - 2, 12, groundY - (y + ph) + 2);
+        ctx.strokeRect(lx, y + ph - 2, 12, groundY - (y + ph) + 2);
+      }
+
       ctx.fillStyle = COLORS.shadow;
       ctx.beginPath();
       ctx.roundRect(x + 6, y + 10, pw, ph, 6);
@@ -232,10 +260,17 @@ class Game {
         ctx.fill();
       }
       ctx.restore();
+
+      // Platform label
+      ctx.fillStyle = "rgba(148, 163, 184, 0.72)";
+      ctx.font = "700 10px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(label, x + pw / 2, groundY - 14);
     };
 
-    drawSidePlatform(44, 352, 146, 26);
-    drawSidePlatform(w - 190, 352, 146, 26);
+    drawSidePlatform(44, 352, 146, 26, "LEFT PLATFORM");
+    drawSidePlatform(w - 190, 352, 146, 26, "RIGHT PLATFORM");
   }
 
   drawObstacles(ctx) {
