@@ -613,9 +613,21 @@ code {
   text-align: center;
 }
 
-@media (max-width: 600px) {
+.btn:focus-visible,
+.level-card:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.stat--status {
+  min-width: 96px;
+}
+
+@media (max-width: 680px) {
   .hud {
-    padding: 0.5rem 0.75rem;
+    padding: 0.5rem 0.7rem;
+    gap: 0.5rem;
   }
 
   .hud__brand {
@@ -625,16 +637,27 @@ code {
 
   .hud__stats {
     flex: 1;
-    justify-content: space-around;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.55rem 0.9rem;
+  }
+
+  .hud__actions {
+    width: 100%;
+    justify-content: center;
   }
 
   .level-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .overlay__card {
+    padding: 1.15rem 1.2rem;
+  }
+
   .btn--control {
-    min-width: 86px;
-    padding: 0.48rem 0.7rem;
-    font-size: 0.84rem;
+    min-width: 84px;
+    padding: 0.46rem 0.65rem;
+    font-size: 0.82rem;
   }
 }
