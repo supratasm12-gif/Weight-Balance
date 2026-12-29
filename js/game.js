@@ -45,6 +45,7 @@ class Game {
 
     // Draggable weight objects & cached platform totals
     this.weights = [];
+    this.particles = [];
     this.leftTotal = 0;
     this.rightTotal = 0;
     this.isBalanced = false;
@@ -399,6 +400,23 @@ class Game {
     return { x, y };
   }
 
+  spawnParticles(x, y, color, count = 10) {
+    for (let i = 0; i < count; i++) {
+      const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+      const speed = 45 + Math.random() * 95;
+      this.particles.push({
+        x,
+        y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 35,
+        life: 0.45 + Math.random() * 0.25,
+        maxLife: 0.7,
+        size: 3 + Math.random() * 3,
+        color,
+      });
+    }
+  }
+
   handlePointerUp() {
     if (!this.dragging) return;
     const w = this.dragging;
@@ -428,6 +446,8 @@ class Game {
     this.dragging = null;
     this.hoverZone = null;
     this.recalculateTotals();
+    const landedPos = this.getWeightPosition(w);
+    this.spawnParticles(landedPos.x, landedPos.y + w.size / 2, w.rim, 8);
     if (window.soundFX) window.soundFX.playDrop();
   }
 
@@ -439,7 +459,7 @@ class Game {
     }
     if (this.state !== "playing") return;
 
-    // Update dynamic moving hazards (active on Level 5)
+    // Update dynamic moving hazards (active on Levels 2–5)
     this.hazardTime += dt;
     for (const obs of this.obstacles) {
       if (obs.moveY) {
@@ -448,6 +468,19 @@ class Game {
       if (obs.moveX) {
         obs.x = obs.baseX + Math.sin(this.hazardTime * obs.speed) * obs.moveX;
       }
+    }
+
+    // Update feedback particles
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const p = this.particles[i];
+      p.life -= dt;
+      if (p.life <= 0) {
+        this.particles.splice(i, 1);
+        continue;
+      }
+      p.vy += 220 * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
     }
 
     // Smoothly interpolate dragged weight toward pointer position
@@ -538,6 +571,8 @@ class Game {
         this.score += totalEarned;
 
         this.state = "complete";
+        this.spawnParticles(this.pivotX, this.pivotY - 24, this.cfg.COLORS.safe, 20);
+        this.spawnParticles(this.pivotX, this.pivotY - 24, "#f5b841", 16);
         if (window.soundFX) window.soundFX.playVictory();
         this.ui.updateHud(this.score, deg, this.level, this.moves, this.timeLeft);
         this.ui.setState("complete", {
@@ -572,7 +607,21 @@ class Game {
     this.drawBalanceBeam(ctx, this.pivotX, this.pivotY);
     this.drawScalePans(ctx);
     this.drawWeights(ctx);
+    this.drawParticles(ctx);
     this.drawBeginnerGuide(ctx, w);
+  }
+
+  drawParticles(ctx) {
+    for (const p of this.particles) {
+      const alpha = Math.max(0, p.life / p.maxLife);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
   }
 
   /**
