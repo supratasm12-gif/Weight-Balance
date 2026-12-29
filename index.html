@@ -30,7 +30,7 @@
 
       <div class="hud__actions">
         <button class="btn btn--ghost" id="btn-pause" type="button" disabled>Pause</button>
-        <button class="btn btn--ghost" id="btn-reset" type="button">Reset</button>
+        <button class="btn btn--ghost" id="btn-reset" type="button">Menu</button>
       </div>
     </header>
 
@@ -40,23 +40,125 @@
           Your browser does not support the HTML5 Canvas element.
         </canvas>
 
-        <div class="overlay" id="overlay-menu">
-          <div class="overlay__card">
-            <h2 class="overlay__title">Weight Balance</h2>
-            <p class="overlay__text">
-              Keep the beam level by balancing incoming weights. Use
-              <kbd>A</kbd> / <kbd>D</kbd> or <kbd>←</kbd> / <kbd>→</kbd>, or tap/drag on the canvas.
+        <!-- Welcome Screen -->
+        <div class="overlay overlay--welcome" id="overlay-menu">
+          <div class="welcome-bg" aria-hidden="true">
+            <div class="welcome-bg__glow welcome-bg__glow--amber"></div>
+            <div class="welcome-bg__glow welcome-bg__glow--teal"></div>
+          </div>
+
+          <div class="welcome">
+            <div class="welcome__badge">Physics Puzzle</div>
+            <h2 class="welcome__title">Weight <span>Balance</span></h2>
+            <p class="welcome__subtitle">
+              Master torque, counterweights, and precision obstacles to keep every beam level.
             </p>
-            <button class="btn btn--primary" id="btn-start" type="button">Start Game</button>
+
+            <div class="welcome__actions">
+              <button class="btn btn--primary btn--lg" id="btn-start" type="button">
+                Play
+              </button>
+              <button class="btn btn--secondary" id="btn-open-levels" type="button">
+                Level Selection
+              </button>
+              <div class="welcome__row">
+                <button class="btn btn--ghost" id="btn-open-howto" type="button">
+                  How to Play
+                </button>
+                <button class="btn btn--ghost" id="btn-open-settings" type="button">
+                  Settings
+                </button>
+              </div>
+            </div>
           </div>
         </div>
 
-        <div class="overlay overlay--hidden" id="overlay-pause">
+        <!-- Level Selection Modal -->
+        <div class="overlay overlay--hidden" id="overlay-levels" role="dialog" aria-modal="true" aria-labelledby="levels-title">
+          <div class="overlay__card overlay__card--wide">
+            <h2 class="overlay__title" id="levels-title">Select Level</h2>
+            <p class="overlay__text">Choose a puzzle stage to begin.</p>
+            <div class="level-grid" id="level-grid">
+              <!-- Populated by main.js -->
+            </div>
+            <div class="overlay__footer">
+              <button class="btn btn--ghost" id="btn-close-levels" type="button">Back</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- How to Play Modal -->
+        <div class="overlay overlay--hidden" id="overlay-howto" role="dialog" aria-modal="true" aria-labelledby="howto-title">
+          <div class="overlay__card overlay__card--wide">
+            <h2 class="overlay__title" id="howto-title">How to Play</h2>
+            <ul class="howto-list">
+              <li>
+                <span class="howto-list__icon">⚖️</span>
+                <div>
+                  <strong>Keep the Scale Balanced</strong>
+                  <p>Aim to hold the beam inside the green safe zone (<code>±5°</code>) on the protractor.</p>
+                </div>
+              </li>
+              <li>
+                <span class="howto-list__icon">🎮</span>
+                <div>
+                  <strong>Controls</strong>
+                  <p>Use <kbd>A</kbd> / <kbd>D</kbd>, <kbd>←</kbd> / <kbd>→</kbd>, the footer buttons, or tap the left/right side of the canvas.</p>
+                </div>
+              </li>
+              <li>
+                <span class="howto-list__icon">🧱</span>
+                <div>
+                  <strong>Weights &amp; Obstacles</strong>
+                  <p>Heavier blocks farther from the pivot create stronger torque. Watch for barriers and bumpers.</p>
+                </div>
+              </li>
+            </ul>
+            <div class="overlay__footer">
+              <button class="btn btn--primary" id="btn-close-howto" type="button">Got It</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Settings Modal -->
+        <div class="overlay overlay--hidden" id="overlay-settings" role="dialog" aria-modal="true" aria-labelledby="settings-title">
           <div class="overlay__card">
-            <h2 class="overlay__title">Paused</h2>
+            <h2 class="overlay__title" id="settings-title">Settings</h2>
+            <div class="settings-list">
+              <label class="setting-row">
+                <span>Sound Effects</span>
+                <input type="checkbox" id="setting-sfx" checked />
+              </label>
+              <label class="setting-row">
+                <span>Background Music</span>
+                <input type="checkbox" id="setting-music" checked />
+              </label>
+              <label class="setting-row">
+                <span>Show Blueprint Grid</span>
+                <input type="checkbox" id="setting-grid" checked />
+              </label>
+              <label class="setting-row setting-row--stack">
+                <div class="setting-row__head">
+                  <span>Tilt Sensitivity</span>
+                  <span id="setting-sensitivity-val">1.0×</span>
+                </div>
+                <input type="range" id="setting-sensitivity" min="0.5" max="1.8" step="0.1" value="1.0" />
+              </label>
+            </div>
+            <div class="overlay__footer">
+              <button class="btn btn--primary" id="btn-close-settings" type="button">Done</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Pause Overlay -->
+        <div class="overlay overlay--hidden" id="overlay-pause" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+          <div class="overlay__card">
+            <h2 class="overlay__title" id="pause-title">Paused</h2>
             <div class="overlay__buttons">
               <button class="btn btn--primary" id="btn-resume" type="button">Resume</button>
               <button class="btn btn--ghost" id="btn-restart-pause" type="button">Restart</button>
+              <button class="btn btn--ghost" id="btn-menu-pause" type="button">Main Menu</button>
             </div>
           </div>
         </div>

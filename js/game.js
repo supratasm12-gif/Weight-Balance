@@ -17,6 +17,11 @@ class Game {
     this.level = 1;
     this.beamAngle = -0.05; // slight initial tilt to showcase dynamics
     this.beamVelocity = 0;
+    this.idleTime = 0;
+    this.settings = {
+      showGrid: true,
+      sensitivity: 1.0,
+    };
 
     // Movable weight objects placed on the beam (offset in px from pivot)
     this.beamWeights = [
@@ -53,9 +58,15 @@ class Game {
     this.rafId = requestAnimationFrame(tick);
   }
 
-  startGame() {
+  startGame(level = this.level) {
+    this.level = level;
     this.state = "playing";
+    this.ui.updateHud(this.score, (this.beamAngle * 180) / Math.PI, this.level);
     this.ui.setState("playing");
+  }
+
+  applySettings(next) {
+    this.settings = { ...this.settings, ...next };
   }
 
   togglePause() {
@@ -86,6 +97,11 @@ class Game {
   }
 
   update(dt) {
+    if (this.state === "menu") {
+      this.idleTime += dt;
+      this.beamAngle = Math.sin(this.idleTime * 0.9) * 0.06;
+      return;
+    }
     if (this.state !== "playing") return;
 
     // Net torque from beam weights gives a realistic physics bias
@@ -95,7 +111,7 @@ class Game {
     }
 
     const dir = (this.input.right ? 1 : 0) - (this.input.left ? 1 : 0);
-    const playerAccel = dir * this.cfg.BEAM_TILT_ACCEL;
+    const playerAccel = dir * this.cfg.BEAM_TILT_ACCEL * this.settings.sensitivity;
     const gravityAccel = torque * 0.55 - Math.sin(this.beamAngle) * 1.15;
 
     this.beamVelocity += (playerAccel + gravityAccel) * dt;
@@ -140,6 +156,7 @@ class Game {
     ctx.fillRect(0, 0, w, h);
 
     // Blueprint grid (minor + major lines)
+    if (!this.settings.showGrid) return;
     const minor = 24;
     ctx.lineWidth = 1;
 
