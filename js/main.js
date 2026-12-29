@@ -32,6 +32,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const btnLevelsComplete = document.getElementById("btn-levels-complete");
   const btnMenuComplete = document.getElementById("btn-menu-complete");
   const btnRetryLose = document.getElementById("btn-retry-lose");
+  const btnLevelsLose = document.getElementById("btn-levels-lose");
   const btnMenuLose = document.getElementById("btn-menu-lose");
   const btnStart = document.getElementById("btn-start");
   const btnOpenLevels = document.getElementById("btn-open-levels");
@@ -304,6 +305,10 @@ document.addEventListener("DOMContentLoaded", () => {
     const currentLevel = game.level;
     game.reset();
     game.startGame(currentLevel);
+  });
+  btnLevelsLose.addEventListener("click", () => {
+    renderLevelGrid();
+    showOverlay(overlayLevels);
   });
   btnMenuLose.addEventListener("click", () => game.reset());
 
