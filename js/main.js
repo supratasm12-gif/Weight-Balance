@@ -141,7 +141,11 @@ document.addEventListener("DOMContentLoaded", () => {
       if (state === "complete") {
         overlayComplete.classList.remove("overlay--hidden");
         if (info) {
-          completeSummary.textContent = `Level ${info.level} balanced at ${info.leftTotal} kg = ${info.rightTotal} kg. Score: ${info.score}`;
+          const isFinal = info.level === LEVELS.length;
+          completeSummary.textContent = isFinal
+            ? `🏆 Final Challenge Complete! Balanced at ${info.leftTotal} kg = ${info.rightTotal} kg. Final Score: ${info.score}`
+            : `Level ${info.level} balanced at ${info.leftTotal} kg = ${info.rightTotal} kg. Score: ${info.score}`;
+          btnNextLevel.textContent = isFinal ? "Play Level 1" : "Next Level";
           if (!progress.completed.includes(info.level)) {
             progress.completed.push(info.level);
           }
@@ -234,7 +238,7 @@ document.addEventListener("DOMContentLoaded", () => {
     game.startGame(currentLevel);
   });
   btnNextLevel.addEventListener("click", () => {
-    const nextLevel = Math.min(LEVELS.length, game.level + 1);
+    const nextLevel = game.level >= LEVELS.length ? 1 : game.level + 1;
     game.reset();
     game.startGame(nextLevel);
   });

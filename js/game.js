@@ -59,8 +59,9 @@ class Game {
     this.targetMassEach = null;
 
     if (level === 5) {
-      // Level 5 (Expert): Complex capstone arrangement with 8 weights, 3 moving obstacles, target 9 kg EACH
+      // Final Challenge (Level 5 - Expert): 8 weights, 3 moving hazards, 9 kg EACH, stricter 2.0s precision hold
       this.targetMassEach = 9;
+      this.balanceHoldRequired = 2.0;
       this.obstacles = [
         { type: "barrier", x: 296, y: 112, w: 20, h: 90, moveY: 58, baseY: 130, speed: 2.3 },
         { type: "barrier", x: 648, y: 112, w: 20, h: 90, moveY: -58, baseY: 130, speed: 2.3 },
@@ -77,6 +78,7 @@ class Game {
         { id: 8, mass: 3, shape: "hex", size: 46, color: "#0ea5e9", rim: "#7dd3fc", zone: "rack", slot: 3 },
       ];
     } else if (level === 4) {
+      this.balanceHoldRequired = 1.2;
       // Level 4 (Hard): Dual moving barriers + fast bumper, target 7 kg EACH
       this.targetMassEach = 7;
       this.obstacles = [
@@ -460,10 +462,12 @@ class Game {
     this.ui.updateHud(this.score, deg, this.level);
 
     // Accurate balance detection: exact mass match, not empty, settled & not dragging
+    // Final Level 5 requires tighter angle (±3°) and a longer 2.0s hold
+    const angleTolerance = this.level === 5 ? (3 * Math.PI) / 180 : this.cfg.BEAM_SAFE_ANGLE;
     const settledLevel =
       this.isBalanced &&
       !this.dragging &&
-      Math.abs(this.beamAngle) <= this.cfg.BEAM_SAFE_ANGLE &&
+      Math.abs(this.beamAngle) <= angleTolerance &&
       Math.abs(this.beamVelocity) < 0.12;
 
     if (settledLevel) {
