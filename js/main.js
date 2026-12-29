@@ -190,14 +190,23 @@ document.addEventListener("DOMContentLoaded", () => {
   bindHold(btnLeft, "left");
   bindHold(btnRight, "right");
 
-  // Direct canvas pointer control (tap left/right half of the beam)
+  // Direct canvas pointer control: drag-and-drop weights, or tap left/right half to nudge
   canvas.addEventListener("pointerdown", (e) => {
     if (game.state !== "playing") return;
     const pos = responsiveCanvas.toVirtualCoords(e.clientX, e.clientY);
-    const isLeft = pos.x < window.CONFIG.VIRTUAL_WIDTH / 2;
-    game.setInput(isLeft ? "left" : "right", true);
+    const grabbed = game.handlePointerDown(pos.x, pos.y);
+    if (!grabbed) {
+      const isLeft = pos.x < window.CONFIG.VIRTUAL_WIDTH / 2;
+      game.setInput(isLeft ? "left" : "right", true);
+    }
+  });
+  window.addEventListener("pointermove", (e) => {
+    if (!game.dragging) return;
+    const pos = responsiveCanvas.toVirtualCoords(e.clientX, e.clientY);
+    game.handlePointerMove(pos.x, pos.y);
   });
   window.addEventListener("pointerup", () => {
+    game.handlePointerUp();
     game.setInput("left", false);
     game.setInput("right", false);
   });

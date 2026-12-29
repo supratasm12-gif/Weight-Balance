@@ -1,6 +1,6 @@
 /**
- * Core game loop, torque physics preview, and physics-puzzle scene renderer.
- * Focuses visually on the weighing scale, platforms, movable weight blocks, and obstacles.
+ * Working two-platform balance scale with real weight-based tilting physics
+ * and interactive drag-and-drop weight blocks.
  */
 class Game {
   constructor(responsiveCanvas, ui) {
@@ -15,33 +15,51 @@ class Game {
     this.input = { left: false, right: false };
     this.score = 0;
     this.level = 1;
-    this.beamAngle = -0.05; // slight initial tilt to showcase dynamics
+    this.beamAngle = 0;
     this.beamVelocity = 0;
     this.idleTime = 0;
+
     this.settings = {
       showGrid: true,
       sensitivity: 1.0,
     };
 
-    // Movable weight objects placed on the beam (offset in px from pivot)
-    this.beamWeights = [
-      { offset: -175, size: 46, mass: 3, color: "#0ea5e9", rim: "#7dd3fc" },
-      { offset: -95, size: 36, mass: 1, color: "#2dd4bf", rim: "#99f6e4" },
-      { offset: 145, size: 52, mass: 4, color: "#f97316", rim: "#fdba74" },
-    ];
-
-    // Spare movable weights resting on the staging platforms
-    this.stagedWeights = [
-      { x: 96, y: 312, size: 40, mass: 2, color: "#f59e0b", rim: "#fde68a" },
-      { x: 146, y: 320, size: 32, mass: 1, color: "#2dd4bf", rim: "#99f6e4" },
-      { x: 862, y: 306, size: 46, mass: 3, color: "#0ea5e9", rim: "#7dd3fc" },
-    ];
+    // Scale geometry constants
+    this.pivotX = this.cfg.VIRTUAL_WIDTH / 2;
+    this.pivotY = this.cfg.VIRTUAL_HEIGHT - 252;
+    this.armLength = 215;
+    this.cableLength = 108;
+    this.panWidth = 148;
+    this.panHeight = 16;
 
     // Obstacles in the puzzle space
     this.obstacles = [
-      { type: "barrier", x: 312, y: 120, w: 22, h: 112 },
-      { type: "bumper", x: 642, y: 176, r: 22 },
+      { type: "barrier", x: 312, y: 112, w: 20, h: 94 },
+      { type: "bumper", x: 644, y: 162, r: 20 },
     ];
+
+    // Draggable weight objects
+    this.weights = [];
+    this.dragging = null;
+    this.dragOffsetX = 0;
+    this.dragOffsetY = 0;
+    this.hoverZone = null; // "left" | "right" | "rack" | null
+
+    this.initWeights();
+  }
+
+  initWeights() {
+    this.weights = [
+      { id: 1, mass: 2, size: 40, color: "#0ea5e9", rim: "#7dd3fc", zone: "left" },
+      { id: 2, mass: 1, size: 34, color: "#2dd4bf", rim: "#99f6e4", zone: "left" },
+      { id: 3, mass: 4, size: 48, color: "#f97316", rim: "#fdba74", zone: "right" },
+      { id: 4, mass: 1, size: 34, color: "#2dd4bf", rim: "#99f6e4", zone: "rack", slot: 0 },
+      { id: 5, mass: 2, size: 40, color: "#f59e0b", rim: "#fde68a", zone: "rack", slot: 1 },
+      { id: 6, mass: 3, size: 44, color: "#0ea5e9", rim: "#7dd3fc", zone: "rack", slot: 2 },
+      { id: 7, mass: 5, size: 52, color: "#ef4444", rim: "#fca5a5", zone: "rack", slot: 3 },
+    ];
+    this.beamAngle = 0;
+    this.beamVelocity = 0;
   }
 
   startLoop() {
@@ -65,10 +83,6 @@ class Game {
     this.ui.setState("playing");
   }
 
-  applySettings(next) {
-    this.settings = { ...this.settings, ...next };
-  }
-
   togglePause() {
     if (this.state === "playing") {
       this.state = "paused";
@@ -82,13 +96,18 @@ class Game {
   reset() {
     this.score = 0;
     this.level = 1;
-    this.beamAngle = -0.05;
-    this.beamVelocity = 0;
     this.input.left = false;
     this.input.right = false;
+    this.dragging = null;
+    this.hoverZone = null;
+    this.initWeights();
     this.state = "menu";
-    this.ui.updateHud(this.score, (this.beamAngle * 180) / Math.PI, this.level);
+    this.ui.updateHud(this.score, 0, this.level);
     this.ui.setState("menu");
+  }
+
+  applySettings(next) {
+    this.settings = { ...this.settings, ...next };
   }
 
   setInput(direction, active) {
@@ -96,26 +115,147 @@ class Game {
     if (direction === "right") this.input.right = active;
   }
 
+  getTotalMass(zone) {
+    let sum = 0;
+    for (const w of this.weights) {
+      if (w.zone === zone && w !== this.dragging) sum += w.mass;
+    }
+    return sum;
+  }
+
+  getPanCenters() {
+    const lx = this.pivotX - Math.cos(this.beamAngle) * this.armLength;
+    const ly = this.pivotY - Math.sin(this.beamAngle) * this.armLength + this.cableLength;
+    const rx = this.pivotX + Math.cos(this.beamAngle) * this.armLength;
+    const ry = this.pivotY + Math.sin(this.beamAngle) * this.armLength + this.cableLength;
+    return {
+      left: { x: lx, y: ly, pinX: lx, pinY: ly - this.cableLength },
+      right: { x: rx, y: ry, pinX: rx, pinY: ry - this.cableLength },
+    };
+  }
+
+  getRackSlotPos(slotIndex) {
+    const startX = 295;
+    const gap = 124;
+    const y = this.cfg.VIRTUAL_HEIGHT - 36;
+    return { x: startX + slotIndex * gap, y };
+  }
+
+  /**
+   * Computes current screen center for every weight based on its zone.
+   */
+  getWeightPosition(w) {
+    if (w === this.dragging) {
+      return { x: w.dragX, y: w.dragY };
+    }
+    if (w.zone === "rack") {
+      const slot = this.getRackSlotPos(w.slot ?? 0);
+      return { x: slot.x, y: slot.y - w.size / 2 };
+    }
+
+    const pans = this.getPanCenters();
+    const pan = w.zone === "left" ? pans.left : pans.right;
+    const sameZone = this.weights.filter((item) => item.zone === w.zone && item !== this.dragging);
+    const idx = sameZone.indexOf(w);
+    const totalW = sameZone.reduce((acc, item) => acc + item.size + 6, -6);
+    let cursor = pan.x - totalW / 2;
+    for (let i = 0; i < idx; i++) {
+      cursor += sameZone[i].size + 6;
+    }
+    return {
+      x: cursor + w.size / 2,
+      y: pan.y - this.panHeight / 2 - w.size / 2,
+    };
+  }
+
+  handlePointerDown(vx, vy) {
+    if (this.state !== "playing") return false;
+    // Hit-test from top to bottom
+    for (let i = this.weights.length - 1; i >= 0; i--) {
+      const w = this.weights[i];
+      const pos = this.getWeightPosition(w);
+      const half = w.size / 2 + 4;
+      if (vx >= pos.x - half && vx <= pos.x + half && vy >= pos.y - half && vy <= pos.y + half) {
+        this.dragging = w;
+        w.dragX = pos.x;
+        w.dragY = pos.y;
+        this.dragOffsetX = vx - pos.x;
+        this.dragOffsetY = vy - pos.y;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  handlePointerMove(vx, vy) {
+    if (!this.dragging) return;
+    this.dragging.dragX = vx - this.dragOffsetX;
+    this.dragging.dragY = vy - this.dragOffsetY;
+
+    const pans = this.getPanCenters();
+    const dist = (ax, ay, bx, by) => Math.hypot(ax - bx, ay - by);
+    if (dist(this.dragging.dragX, this.dragging.dragY, pans.left.x, pans.left.y - 20) < 110) {
+      this.hoverZone = "left";
+    } else if (dist(this.dragging.dragX, this.dragging.dragY, pans.right.x, pans.right.y - 20) < 110) {
+      this.hoverZone = "right";
+    } else {
+      this.hoverZone = "rack";
+    }
+  }
+
+  handlePointerUp() {
+    if (!this.dragging) return;
+    const w = this.dragging;
+    if (this.hoverZone === "left" || this.hoverZone === "right") {
+      w.zone = this.hoverZone;
+    } else {
+      // Return to first open rack slot (or keep its previous slot)
+      const used = new Set(
+        this.weights.filter((item) => item !== w && item.zone === "rack").map((item) => item.slot)
+      );
+      let slot = w.slot ?? 0;
+      if (used.has(slot)) {
+        for (let s = 0; s < 6; s++) {
+          if (!used.has(s)) {
+            slot = s;
+            break;
+          }
+        }
+      }
+      w.zone = "rack";
+      w.slot = slot;
+    }
+    this.dragging = null;
+    this.hoverZone = null;
+  }
+
   update(dt) {
     if (this.state === "menu") {
       this.idleTime += dt;
-      this.beamAngle = Math.sin(this.idleTime * 0.9) * 0.06;
+      this.beamAngle = Math.sin(this.idleTime * 0.9) * 0.055;
       return;
     }
     if (this.state !== "playing") return;
 
-    // Net torque from beam weights gives a realistic physics bias
-    let torque = 0;
-    for (const w of this.beamWeights) {
-      torque += (w.offset / 260) * w.mass;
-    }
+    const leftMass = this.getTotalMass("left");
+    const rightMass = this.getTotalMass("right");
+    const diff = rightMass - leftMass;
 
+    // Each 1 kg difference tilts the beam by ~6.5 degrees, clamped to max angle
+    const anglePerKg = (6.5 * Math.PI) / 180;
     const dir = (this.input.right ? 1 : 0) - (this.input.left ? 1 : 0);
-    const playerAccel = dir * this.cfg.BEAM_TILT_ACCEL * this.settings.sensitivity;
-    const gravityAccel = torque * 0.55 - Math.sin(this.beamAngle) * 1.15;
+    const manualBias = dir * 0.14 * this.settings.sensitivity;
 
-    this.beamVelocity += (playerAccel + gravityAccel) * dt;
-    this.beamVelocity *= Math.pow(0.18, dt); // rotational damping
+    const targetAngle = Math.max(
+      -this.cfg.BEAM_MAX_ANGLE,
+      Math.min(this.cfg.BEAM_MAX_ANGLE, diff * anglePerKg + manualBias)
+    );
+
+    // Smooth spring-damper physics so the scale visibly tips and settles naturally
+    const stiffness = 14.0;
+    const damping = 5.2;
+    const accel = (targetAngle - this.beamAngle) * stiffness - this.beamVelocity * damping;
+    this.beamVelocity += accel * dt;
     this.beamAngle += this.beamVelocity * dt;
 
     if (this.beamAngle > this.cfg.BEAM_MAX_ANGLE) {
@@ -137,42 +277,40 @@ class Game {
     this.rc.beginFrame(COLORS.bgBottom);
 
     this.drawBackground(ctx, w, h);
-    this.drawPlatforms(ctx, w, h);
+    this.drawFloorAndRack(ctx, w, h);
     this.drawObstacles(ctx);
-    this.drawScaleProtractor(ctx, w / 2, h - 166);
-    this.drawFulcrum(ctx, w / 2, h - 166, h - 68);
-    this.drawBalanceBeam(ctx, w / 2, h - 166);
-    this.drawStagedWeights(ctx);
+    this.drawScaleProtractor(ctx, this.pivotX, this.pivotY);
+    this.drawFulcrum(ctx, this.pivotX, this.pivotY, h - 78);
+    this.drawBalanceBeam(ctx, this.pivotX, this.pivotY);
+    this.drawScalePans(ctx);
+    this.drawWeights(ctx);
   }
 
   drawBackground(ctx, w, h) {
     const { COLORS } = this.cfg;
 
-    // Soft studio radial gradient
-    const bg = ctx.createRadialGradient(w / 2, h * 0.3, 60, w / 2, h * 0.5, w * 0.72);
+    const bg = ctx.createRadialGradient(w / 2, h * 0.28, 60, w / 2, h * 0.5, w * 0.72);
     bg.addColorStop(0, COLORS.bgTop);
     bg.addColorStop(1, COLORS.bgBottom);
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, w, h);
 
-    // Subtle overhead light cone highlighting the central scale
-    const cone = ctx.createLinearGradient(w / 2, 0, w / 2, h * 0.78);
+    // Subtle overhead spotlight cone on the central scale
+    const cone = ctx.createLinearGradient(w / 2, 0, w / 2, h * 0.8);
     cone.addColorStop(0, "rgba(245, 184, 65, 0.08)");
     cone.addColorStop(1, "rgba(245, 184, 65, 0)");
     ctx.fillStyle = cone;
     ctx.beginPath();
-    ctx.moveTo(w / 2 - 110, 0);
-    ctx.lineTo(w / 2 + 110, 0);
-    ctx.lineTo(w / 2 + 340, h - 68);
-    ctx.lineTo(w / 2 - 340, h - 68);
+    ctx.moveTo(w / 2 - 120, 0);
+    ctx.lineTo(w / 2 + 120, 0);
+    ctx.lineTo(w / 2 + 360, h - 78);
+    ctx.lineTo(w / 2 - 360, h - 78);
     ctx.closePath();
     ctx.fill();
 
-    // Blueprint grid (minor + major lines)
     if (this.settings.showGrid) {
       const minor = 24;
       ctx.lineWidth = 1;
-
       ctx.strokeStyle = COLORS.gridMinor;
       ctx.beginPath();
       for (let x = 0; x <= w; x += minor) {
@@ -198,17 +336,16 @@ class Game {
       ctx.stroke();
     }
 
-    // Subtle inner workshop frame
     ctx.strokeStyle = "rgba(148, 163, 184, 0.14)";
     ctx.lineWidth = 1.5;
-    ctx.strokeRect(18, 18, w - 36, h - 100);
+    ctx.strokeRect(18, 18, w - 36, h - 110);
   }
 
-  drawPlatforms(ctx, w, h) {
+  drawFloorAndRack(ctx, w, h) {
     const { COLORS } = this.cfg;
-    const groundY = h - 68;
+    const groundY = h - 78;
 
-    // Main workshop floor
+    // Workshop floor
     ctx.fillStyle = COLORS.platformBody;
     ctx.fillRect(0, groundY, w, h - groundY);
     ctx.fillStyle = COLORS.platformTop;
@@ -216,75 +353,33 @@ class Game {
     ctx.fillStyle = COLORS.platformEdge;
     ctx.fillRect(0, groundY + 8, w, 2);
 
-    // Left and right elevated staging platforms with support legs
-    const drawSidePlatform = (x, y, pw, ph, label) => {
-      // Support columns to the floor
-      ctx.fillStyle = "#162030";
-      ctx.strokeStyle = "#334155";
-      ctx.lineWidth = 1.5;
-      for (const lx of [x + 18, x + pw - 30]) {
-        ctx.fillRect(lx, y + ph - 2, 12, groundY - (y + ph) + 2);
-        ctx.strokeRect(lx, y + ph - 2, 12, groundY - (y + ph) + 2);
-      }
+    // Weight tray / staging rack label
+    ctx.fillStyle = "rgba(148, 163, 184, 0.7)";
+    ctx.font = "700 11px system-ui, sans-serif";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText("DRAG WEIGHTS", 46, groundY + 42);
+    ctx.fillText("TO BALANCE", 46, groundY + 56);
 
-      ctx.fillStyle = COLORS.shadow;
-      ctx.beginPath();
-      ctx.roundRect(x + 6, y + 10, pw, ph, 6);
-      ctx.fill();
-
-      ctx.fillStyle = COLORS.platformBody;
-      ctx.strokeStyle = COLORS.platformEdge;
+    // Highlight rack when dragging over it
+    if (this.dragging && this.hoverZone === "rack") {
+      ctx.strokeStyle = "rgba(245, 184, 65, 0.55)";
       ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.roundRect(x, y, pw, ph, 6);
-      ctx.fill();
-      ctx.stroke();
-
-      // Top grip strip
-      ctx.fillStyle = COLORS.platformTop;
-      ctx.fillRect(x + 2, y + 2, pw - 4, 8);
-
-      // Subtle hazard corner stripes
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(x + 10, y + ph - 9, pw - 20, 5);
-      ctx.clip();
-      ctx.fillStyle = "rgba(245, 184, 65, 0.35)";
-      for (let sx = x; sx < x + pw + 20; sx += 18) {
-        ctx.beginPath();
-        ctx.moveTo(sx, y + ph - 4);
-        ctx.lineTo(sx + 8, y + ph - 4);
-        ctx.lineTo(sx + 14, y + ph - 9);
-        ctx.lineTo(sx + 6, y + ph - 9);
-        ctx.closePath();
-        ctx.fill();
-      }
-      ctx.restore();
-
-      // Platform label
-      ctx.fillStyle = "rgba(148, 163, 184, 0.72)";
-      ctx.font = "700 10px system-ui, sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(label, x + pw / 2, groundY - 14);
-    };
-
-    drawSidePlatform(44, 352, 146, 26, "LEFT PLATFORM");
-    drawSidePlatform(w - 190, 352, 146, 26, "RIGHT PLATFORM");
+      ctx.setLineDash([6, 6]);
+      ctx.strokeRect(218, groundY + 14, 530, 56);
+      ctx.setLineDash([]);
+    }
   }
 
   drawObstacles(ctx) {
     const { COLORS } = this.cfg;
-
     for (const obs of this.obstacles) {
       if (obs.type === "barrier") {
-        // Shadow
         ctx.fillStyle = COLORS.shadow;
         ctx.beginPath();
         ctx.roundRect(obs.x + 6, obs.y + 8, obs.w, obs.h, 6);
         ctx.fill();
 
-        // Steel pillar body
         const grad = ctx.createLinearGradient(obs.x, 0, obs.x + obs.w, 0);
         grad.addColorStop(0, COLORS.obstacleLight);
         grad.addColorStop(1, COLORS.obstacleDark);
@@ -296,26 +391,16 @@ class Game {
         ctx.fill();
         ctx.stroke();
 
-        // Amber warning stripes
         ctx.fillStyle = COLORS.obstacleStripe;
-        for (let sy = obs.y + 18; sy < obs.y + obs.h - 14; sy += 24) {
-          ctx.fillRect(obs.x + 3, sy, obs.w - 6, 8);
+        for (let sy = obs.y + 16; sy < obs.y + obs.h - 14; sy += 22) {
+          ctx.fillRect(obs.x + 3, sy, obs.w - 6, 7);
         }
-
-        // Mounting bolts
-        ctx.fillStyle = "#94a3b8";
-        ctx.beginPath();
-        ctx.arc(obs.x + obs.w / 2, obs.y + 8, 2.5, 0, Math.PI * 2);
-        ctx.arc(obs.x + obs.w / 2, obs.y + obs.h - 8, 2.5, 0, Math.PI * 2);
-        ctx.fill();
       } else if (obs.type === "bumper") {
-        // Shadow
         ctx.fillStyle = COLORS.shadow;
         ctx.beginPath();
         ctx.arc(obs.x + 5, obs.y + 7, obs.r, 0, Math.PI * 2);
         ctx.fill();
 
-        // Outer metallic ring
         ctx.fillStyle = COLORS.obstacleDark;
         ctx.strokeStyle = COLORS.obstacleStripe;
         ctx.lineWidth = 4;
@@ -324,15 +409,9 @@ class Game {
         ctx.fill();
         ctx.stroke();
 
-        // Inner hub
         ctx.fillStyle = COLORS.obstacleLight;
         ctx.beginPath();
-        ctx.arc(obs.x, obs.y, obs.r * 0.48, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = "#0f172a";
-        ctx.beginPath();
-        ctx.arc(obs.x, obs.y, 4, 0, Math.PI * 2);
+        ctx.arc(obs.x, obs.y, obs.r * 0.46, 0, Math.PI * 2);
         ctx.fill();
       }
     }
@@ -340,27 +419,24 @@ class Game {
 
   drawScaleProtractor(ctx, px, py) {
     const { COLORS, BEAM_MAX_ANGLE, BEAM_SAFE_ANGLE } = this.cfg;
-    const radius = 128;
+    const radius = 122;
     const isBalanced = Math.abs(this.beamAngle) <= BEAM_SAFE_ANGLE;
 
     ctx.save();
     ctx.translate(px, py);
 
-    // Outer arc track
-    ctx.strokeStyle = "rgba(148, 163, 184, 0.2)";
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.arc(0, 0, radius, -Math.PI / 2 - BEAM_MAX_ANGLE, -Math.PI / 2 + BEAM_MAX_ANGLE);
     ctx.stroke();
 
-    // Safe balance zone arc
-    ctx.strokeStyle = isBalanced ? COLORS.safe : "rgba(45, 212, 191, 0.35)";
+    ctx.strokeStyle = isBalanced ? COLORS.safe : "rgba(45, 212, 191, 0.3)";
     ctx.lineWidth = 6;
     ctx.beginPath();
     ctx.arc(0, 0, radius, -Math.PI / 2 - BEAM_SAFE_ANGLE, -Math.PI / 2 + BEAM_SAFE_ANGLE);
     ctx.stroke();
 
-    // Degree tick marks
     for (let deg = -30; deg <= 30; deg += 10) {
       const rad = -Math.PI / 2 + (deg * Math.PI) / 180;
       const inner = deg % 15 === 0 ? radius - 14 : radius - 8;
@@ -372,7 +448,6 @@ class Game {
       ctx.stroke();
     }
 
-    // Active tilt needle
     const needleRad = -Math.PI / 2 + this.beamAngle;
     ctx.strokeStyle = isBalanced ? COLORS.safe : COLORS.warn;
     ctx.lineWidth = 2.5;
@@ -381,67 +456,70 @@ class Game {
     ctx.lineTo(Math.cos(needleRad) * (radius - 16), Math.sin(needleRad) * (radius - 16));
     ctx.stroke();
 
+    // Balance status badge
+    ctx.fillStyle = isBalanced ? COLORS.safe : COLORS.warn;
+    ctx.font = "800 12px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(isBalanced ? "BALANCED" : "UNBALANCED", 0, -radius - 18);
+
     ctx.restore();
   }
 
   drawFulcrum(ctx, px, py, groundY) {
     const { COLORS } = this.cfg;
 
-    // Ground contact shadow
     ctx.fillStyle = COLORS.shadow;
     ctx.beginPath();
-    ctx.ellipse(px, groundY + 4, 68, 10, 0, 0, Math.PI * 2);
+    ctx.ellipse(px, groundY + 3, 72, 10, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Base plate
-    ctx.fillStyle = COLORS.platformTop;
-    ctx.strokeStyle = COLORS.platformEdge;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.roundRect(px - 62, groundY - 12, 124, 16, 4);
-    ctx.fill();
-    ctx.stroke();
-
-    // Brushed steel triangular fulcrum
-    const grad = ctx.createLinearGradient(px - 44, py, px + 44, groundY);
-    grad.addColorStop(0, COLORS.fulcrumLight);
-    grad.addColorStop(1, COLORS.fulcrumDark);
-    ctx.fillStyle = grad;
+    // Central column from base up to pivot
+    const colGrad = ctx.createLinearGradient(px - 44, py, px + 44, groundY);
+    colGrad.addColorStop(0, COLORS.fulcrumLight);
+    colGrad.addColorStop(1, COLORS.fulcrumDark);
+    ctx.fillStyle = colGrad;
     ctx.strokeStyle = "#94a3b8";
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(px, py);
-    ctx.lineTo(px - 46, groundY - 12);
-    ctx.lineTo(px + 46, groundY - 12);
+    ctx.lineTo(px - 48, groundY - 12);
+    ctx.lineTo(px + 48, groundY - 12);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
-    // Mounting bolts
+    // Base plate
+    ctx.fillStyle = COLORS.platformTop;
+    ctx.strokeStyle = COLORS.platformEdge;
+    ctx.beginPath();
+    ctx.roundRect(px - 66, groundY - 14, 132, 16, 4);
+    ctx.fill();
+    ctx.stroke();
+
     ctx.fillStyle = "#cbd5e1";
-    for (const bx of [px - 48, px + 48]) {
+    for (const bx of [px - 52, px + 52]) {
       ctx.beginPath();
-      ctx.arc(bx, groundY - 4, 3, 0, Math.PI * 2);
+      ctx.arc(bx, groundY - 6, 3, 0, Math.PI * 2);
       ctx.fill();
     }
   }
 
   drawBalanceBeam(ctx, px, py) {
-    const { COLORS, BEAM_WIDTH, BEAM_HEIGHT } = this.cfg;
-    const halfW = BEAM_WIDTH / 2;
+    const { COLORS, BEAM_HEIGHT } = this.cfg;
+    const beamLen = this.armLength * 2 + 34;
+    const halfW = beamLen / 2;
     const halfH = BEAM_HEIGHT / 2;
 
     ctx.save();
     ctx.translate(px, py);
     ctx.rotate(this.beamAngle);
 
-    // Beam drop shadow
     ctx.fillStyle = COLORS.shadow;
     ctx.beginPath();
-    ctx.roundRect(-halfW + 4, -halfH + 10, BEAM_WIDTH, BEAM_HEIGHT, 6);
+    ctx.roundRect(-halfW + 3, -halfH + 8, beamLen, BEAM_HEIGHT, 6);
     ctx.fill();
 
-    // Brass beam body
     const grad = ctx.createLinearGradient(0, -halfH, 0, halfH);
     grad.addColorStop(0, COLORS.beamTop);
     grad.addColorStop(1, COLORS.beamBottom);
@@ -449,31 +527,21 @@ class Game {
     ctx.strokeStyle = COLORS.beamBorder;
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.roundRect(-halfW, -halfH, BEAM_WIDTH, BEAM_HEIGHT, 6);
+    ctx.roundRect(-halfW, -halfH, beamLen, BEAM_HEIGHT, 6);
     ctx.fill();
     ctx.stroke();
 
-    // Measurement ticks along the beam
-    ctx.strokeStyle = "rgba(15, 23, 42, 0.55)";
-    ctx.lineWidth = 1.5;
-    for (let tx = -220; tx <= 220; tx += 40) {
-      if (tx === 0) continue;
-      ctx.beginPath();
-      ctx.moveTo(tx, -halfH);
-      ctx.lineTo(tx, -halfH + 7);
-      ctx.stroke();
-    }
-
-    // End-cap steel bumpers
+    // Pan suspension pins at both ends
     ctx.fillStyle = COLORS.beamCap;
-    ctx.beginPath();
-    ctx.roundRect(-halfW - 4, -halfH - 5, 14, BEAM_HEIGHT + 10, 4);
-    ctx.roundRect(halfW - 10, -halfH - 5, 14, BEAM_HEIGHT + 10, 4);
-    ctx.fill();
-
-    // Draw weights resting on the beam
-    for (const bw of this.beamWeights) {
-      this.drawWeightBlock(ctx, bw.offset, -halfH - bw.size / 2, bw.size, bw.mass, bw.color, bw.rim);
+    for (const sx of [-this.armLength, this.armLength]) {
+      ctx.beginPath();
+      ctx.arc(sx, 0, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#f8fafc";
+      ctx.beginPath();
+      ctx.arc(sx, 0, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = COLORS.beamCap;
     }
 
     // Center brass pivot hub
@@ -481,7 +549,6 @@ class Game {
     ctx.beginPath();
     ctx.arc(0, 0, 12, 0, Math.PI * 2);
     ctx.fill();
-
     ctx.fillStyle = COLORS.pivotInner;
     ctx.beginPath();
     ctx.arc(0, 0, 5.5, 0, Math.PI * 2);
@@ -490,16 +557,97 @@ class Game {
     ctx.restore();
   }
 
-  drawStagedWeights(ctx) {
-    for (const sw of this.stagedWeights) {
-      this.drawWeightBlock(ctx, sw.x, sw.y + sw.size / 2 - sw.size * 0.5, sw.size, sw.mass, sw.color, sw.rim);
+  drawScalePans(ctx) {
+    const { COLORS } = this.cfg;
+    const pans = this.getPanCenters();
+    const leftMass = this.getTotalMass("left");
+    const rightMass = this.getTotalMass("right");
+
+    const drawPan = (pan, label, mass, isHovered) => {
+      const halfW = this.panWidth / 2;
+      const halfH = this.panHeight / 2;
+
+      // Suspension cables from beam pin to pan edges
+      ctx.strokeStyle = isHovered ? COLORS.safe : "#cbd5e1";
+      ctx.lineWidth = isHovered ? 2.5 : 2;
+      ctx.beginPath();
+      ctx.moveTo(pan.pinX, pan.pinY);
+      ctx.lineTo(pan.x - halfW + 10, pan.y - halfH);
+      ctx.moveTo(pan.pinX, pan.pinY);
+      ctx.lineTo(pan.x + halfW - 10, pan.y - halfH);
+      ctx.stroke();
+
+      // Drop zone glow when dragging over this pan
+      if (isHovered) {
+        ctx.fillStyle = "rgba(45, 212, 191, 0.14)";
+        ctx.beginPath();
+        ctx.roundRect(pan.x - halfW - 4, pan.y - 84, this.panWidth + 8, 86, 10);
+        ctx.fill();
+      }
+
+      // Pan shadow
+      ctx.fillStyle = COLORS.shadow;
+      ctx.beginPath();
+      ctx.roundRect(pan.x - halfW + 4, pan.y - halfH + 8, this.panWidth, this.panHeight, 6);
+      ctx.fill();
+
+      // Level steel platform pan
+      ctx.fillStyle = COLORS.platformBody;
+      ctx.strokeStyle = isHovered ? COLORS.safe : "#94a3b8";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(pan.x - halfW, pan.y - halfH, this.panWidth, this.panHeight, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      // Top rim highlight
+      ctx.fillStyle = COLORS.platformTop;
+      ctx.fillRect(pan.x - halfW + 4, pan.y - halfH + 2, this.panWidth - 8, 5);
+
+      // Weight readout below pan
+      ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.35)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(pan.x - 48, pan.y + halfH + 8, 96, 26, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "700 12px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(`${label}: ${mass}kg`, pan.x, pan.y + halfH + 21);
+    };
+
+    drawPan(pans.left, "LEFT", leftMass, this.dragging && this.hoverZone === "left");
+    drawPan(pans.right, "RIGHT", rightMass, this.dragging && this.hoverZone === "right");
+  }
+
+  drawWeights(ctx) {
+    // Draw non-dragged weights first so the dragged block renders on top
+    for (const w of this.weights) {
+      if (w === this.dragging) continue;
+      const pos = this.getWeightPosition(w);
+      this.drawWeightBlock(ctx, pos.x, pos.y, w.size, w.mass, w.color, w.rim, false);
+    }
+    if (this.dragging) {
+      const w = this.dragging;
+      this.drawWeightBlock(ctx, w.dragX, w.dragY, w.size, w.mass, w.color, w.rim, true);
     }
   }
 
-  drawWeightBlock(ctx, cx, cy, size, mass, color, rim) {
+  drawWeightBlock(ctx, cx, cy, size, mass, color, rim, isDragging) {
     const half = size / 2;
 
-    // Top handle loop
+    ctx.save();
+    if (isDragging) {
+      ctx.translate(cx, cy);
+      ctx.scale(1.08, 1.08);
+      ctx.translate(-cx, -cy);
+    }
+
+    // Handle loop
     ctx.strokeStyle = rim;
     ctx.lineWidth = 3;
     ctx.beginPath();
@@ -507,22 +655,22 @@ class Game {
     ctx.stroke();
 
     // Contact shadow
-    ctx.fillStyle = "rgba(2, 6, 23, 0.35)";
+    ctx.fillStyle = isDragging ? "rgba(2, 6, 23, 0.5)" : "rgba(2, 6, 23, 0.35)";
     ctx.beginPath();
-    ctx.roundRect(cx - half + 2, cy - half + 4, size, size, 8);
+    ctx.roundRect(cx - half + (isDragging ? 6 : 2), cy - half + (isDragging ? 10 : 4), size, size, 8);
     ctx.fill();
 
-    // Block body
+    // Body
     ctx.fillStyle = color;
-    ctx.strokeStyle = rim;
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = isDragging ? "#ffffff" : rim;
+    ctx.lineWidth = isDragging ? 2.5 : 2;
     ctx.beginPath();
     ctx.roundRect(cx - half, cy - half, size, size, 8);
     ctx.fill();
     ctx.stroke();
 
     // Top specular highlight
-    ctx.fillStyle = "rgba(255, 255, 255, 0.22)";
+    ctx.fillStyle = "rgba(255, 255, 255, 0.24)";
     ctx.beginPath();
     ctx.roundRect(cx - half + 4, cy - half + 3, size - 8, 6, 3);
     ctx.fill();
@@ -533,6 +681,8 @@ class Game {
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(`${mass}kg`, cx, cy + 2);
+
+    ctx.restore();
   }
 }
 
