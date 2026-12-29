@@ -315,18 +315,23 @@ body {
 /* Level Selection Grid */
 .level-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.65rem;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+.overlay__card--wide {
+  max-width: 680px;
 }
 
 .level-card {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 0.2rem;
+  justify-content: space-between;
+  gap: 0.35rem;
   padding: 0.85rem 0.5rem;
-  background: rgba(15, 23, 42, 0.7);
+  min-height: 122px;
+  background: rgba(15, 23, 42, 0.72);
   border: 1px solid var(--border);
   border-radius: 10px;
   color: var(--text);
@@ -334,23 +339,82 @@ body {
   transition: transform 0.12s ease, border-color 0.15s ease, background-color 0.15s ease;
 }
 
-.level-card:hover {
+.level-card:hover:not(:disabled) {
   transform: translateY(-2px);
   border-color: var(--accent);
   background: rgba(245, 184, 65, 0.1);
 }
 
+.level-card--completed {
+  border-color: rgba(45, 212, 191, 0.45);
+  background: rgba(45, 212, 191, 0.08);
+}
+
+.level-card--locked {
+  opacity: 0.52;
+  cursor: not-allowed;
+  background: rgba(15, 23, 42, 0.45);
+}
+
 .level-card__num {
-  font-size: 1.2rem;
+  font-size: 1.25rem;
   font-weight: 800;
   color: var(--accent);
 }
 
+.level-card--locked .level-card__num {
+  color: var(--text-muted);
+}
+
 .level-card__label {
-  font-size: 0.72rem;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--text);
+  text-align: center;
+}
+
+.level-card__difficulty {
+  font-size: 0.64rem;
+  font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
+  padding: 0.14rem 0.45rem;
+  border-radius: 999px;
+  border: 1px solid transparent;
+}
+
+.diff--easy {
+  color: #5eead4;
+  background: rgba(45, 212, 191, 0.14);
+  border-color: rgba(45, 212, 191, 0.32);
+}
+
+.diff--medium {
+  color: #fde68a;
+  background: rgba(245, 184, 65, 0.14);
+  border-color: rgba(245, 184, 65, 0.32);
+}
+
+.diff--hard {
+  color: #fdba74;
+  background: rgba(249, 115, 22, 0.14);
+  border-color: rgba(249, 115, 22, 0.35);
+}
+
+.diff--expert {
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(239, 68, 68, 0.35);
+}
+
+.level-card__status {
+  font-size: 0.68rem;
+  font-weight: 600;
   color: var(--text-muted);
+}
+
+.level-card--completed .level-card__status {
+  color: var(--teal);
 }
 
 /* How to Play List */

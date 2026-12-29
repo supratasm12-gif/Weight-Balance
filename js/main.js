@@ -47,16 +47,72 @@ document.addEventListener("DOMContentLoaded", () => {
   const settingSensitivity = document.getElementById("setting-sensitivity");
   const settingSensitivityVal = document.getElementById("setting-sensitivity-val");
 
-  // Populate Level Selection grid
+  // Populate Level Selection grid (exactly 5 levels with difficulty, lock & completion status)
   const levelGrid = document.getElementById("level-grid");
+  const PROGRESS_KEY = "weight-balance-progress";
   const LEVELS = [
-    { id: 1, name: "Warm-Up" },
-    { id: 2, name: "Counterweight" },
-    { id: 3, name: "Twin Masses" },
-    { id: 4, name: "Barrier Test" },
-    { id: 5, name: "Bumper Drop" },
-    { id: 6, name: "Master Scale" },
+    { id: 1, name: "Warm-Up", difficulty: "Easy" },
+    { id: 2, name: "Counterweight", difficulty: "Easy" },
+    { id: 3, name: "Twin Masses", difficulty: "Medium" },
+    { id: 4, name: "Barrier Test", difficulty: "Hard" },
+    { id: 5, name: "Master Scale", difficulty: "Expert" },
   ];
+
+  const loadProgress = () => {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(PROGRESS_KEY));
+      if (parsed && Array.isArray(parsed.completed)) {
+        return {
+          unlockedMax: Math.max(1, Number(parsed.unlockedMax) || 1),
+          completed: parsed.completed,
+        };
+      }
+    } catch {
+      // Ignore storage errors
+    }
+    return { unlockedMax: 1, completed: [] };
+  };
+
+  const progress = loadProgress();
+  const saveProgress = () => {
+    try {
+      localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress));
+    } catch {
+      // Ignore storage errors
+    }
+  };
+
+  const renderLevelGrid = () => {
+    levelGrid.innerHTML = "";
+    LEVELS.forEach((lvl) => {
+      const isCompleted = progress.completed.includes(lvl.id);
+      const isUnlocked = lvl.id <= progress.unlockedMax;
+      const diffClass = `diff--${lvl.difficulty.toLowerCase()}`;
+
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "level-card";
+      if (isCompleted) card.classList.add("level-card--completed");
+      if (!isUnlocked) card.classList.add("level-card--locked");
+      card.disabled = !isUnlocked;
+
+      const statusLabel = isCompleted ? "✓ Completed" : isUnlocked ? "Unlocked" : "🔒 Locked";
+      card.innerHTML = `
+        <span class="level-card__num">${isUnlocked ? lvl.id : "🔒"}</span>
+        <span class="level-card__label">${lvl.name}</span>
+        <span class="level-card__difficulty ${diffClass}">${lvl.difficulty}</span>
+        <span class="level-card__status">${statusLabel}</span>
+      `;
+
+      if (isUnlocked) {
+        card.addEventListener("click", () => {
+          game.reset();
+          game.startGame(lvl.id);
+        });
+      }
+      levelGrid.appendChild(card);
+    });
+  };
 
   const hideAllOverlays = () => {
     overlayMenu.classList.add("overlay--hidden");
@@ -86,6 +142,14 @@ document.addEventListener("DOMContentLoaded", () => {
         overlayComplete.classList.remove("overlay--hidden");
         if (info) {
           completeSummary.textContent = `Level ${info.level} balanced at ${info.leftTotal} kg = ${info.rightTotal} kg. Score: ${info.score}`;
+          if (!progress.completed.includes(info.level)) {
+            progress.completed.push(info.level);
+          }
+          if (info.level >= progress.unlockedMax && info.level < LEVELS.length) {
+            progress.unlockedMax = info.level + 1;
+          }
+          saveProgress();
+          renderLevelGrid();
         }
       }
       btnPause.disabled = state === "menu" || state === "complete";
@@ -110,18 +174,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const game = new window.Game(responsiveCanvas, ui);
 
-  // Build level buttons
-  LEVELS.forEach((lvl) => {
-    const card = document.createElement("button");
-    card.type = "button";
-    card.className = "level-card";
-    card.innerHTML = `<span class="level-card__num">${lvl.id}</span><span class="level-card__label">${lvl.name}</span>`;
-    card.addEventListener("click", () => {
-      game.reset();
-      game.startGame(lvl.id);
-    });
-    levelGrid.appendChild(card);
-  });
+  // Initial render of the 5 level cards
+  renderLevelGrid();
 
   // Load & sync settings
   const STORAGE_KEY = "weight-balance-settings";
