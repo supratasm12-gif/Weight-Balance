@@ -7,8 +7,10 @@ document.addEventListener("DOMContentLoaded", () => {
   const frame = document.getElementById("canvas-frame");
 
   const hudScore = document.getElementById("hud-score");
-  const hudMoves = document.getElementById("hud-moves");
   const hudTime = document.getElementById("hud-time");
+  const hudLeftWeight = document.getElementById("hud-left-weight");
+  const hudRightWeight = document.getElementById("hud-right-weight");
+  const hudBalanceStatus = document.getElementById("hud-balance-status");
   const hudTilt = document.getElementById("hud-tilt");
   const hudLevel = document.getElementById("hud-level");
   const statusText = document.getElementById("status-text");
@@ -136,13 +138,36 @@ document.addEventListener("DOMContentLoaded", () => {
   };
 
   const ui = {
-    updateHud(score, tiltDeg, level, moves = 0, timeLeft = 60) {
+    updateHud(
+      score,
+      tiltDeg,
+      level,
+      _moves = 0,
+      timeLeft = 60,
+      leftTotal = 0,
+      rightTotal = 0,
+      isBalanced = false,
+      holdRatio = 0
+    ) {
       hudScore.textContent = String(score);
-      if (hudMoves) hudMoves.textContent = String(moves);
       if (hudTime) {
         const secs = Math.ceil(timeLeft);
         hudTime.textContent = `${secs}s`;
         hudTime.style.color = secs <= 10 ? "#f87171" : "";
+      }
+      if (hudLeftWeight) hudLeftWeight.textContent = `${leftTotal} kg`;
+      if (hudRightWeight) hudRightWeight.textContent = `${rightTotal} kg`;
+      if (hudBalanceStatus) {
+        if (holdRatio > 0 && isBalanced) {
+          hudBalanceStatus.textContent = `Holding ${Math.round(holdRatio * 100)}%`;
+          hudBalanceStatus.style.color = "#2dd4bf";
+        } else if (isBalanced) {
+          hudBalanceStatus.textContent = "Balanced";
+          hudBalanceStatus.style.color = "#2dd4bf";
+        } else {
+          hudBalanceStatus.textContent = "Unbalanced";
+          hudBalanceStatus.style.color = "#f5b841";
+        }
       }
       hudTilt.textContent = `${tiltDeg.toFixed(1)}°`;
       hudLevel.textContent = String(level);

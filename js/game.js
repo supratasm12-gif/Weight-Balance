@@ -188,7 +188,11 @@ class Game {
       (this.beamAngle * 180) / Math.PI,
       this.level,
       this.moves,
-      this.timeLeft
+      this.timeLeft,
+      this.leftTotal,
+      this.rightTotal,
+      this.isBalanced,
+      this.balanceHoldTime / this.balanceHoldRequired
     );
     this.ui.setState("playing");
   }
@@ -480,7 +484,17 @@ class Game {
     this.timeLeft = Math.max(0, this.timeLeft - dt);
 
     const deg = (this.beamAngle * 180) / Math.PI;
-    this.ui.updateHud(this.score, deg, this.level, this.moves, this.timeLeft);
+    this.ui.updateHud(
+      this.score,
+      deg,
+      this.level,
+      this.moves,
+      this.timeLeft,
+      this.leftTotal,
+      this.rightTotal,
+      this.isBalanced,
+      this.balanceHoldTime / this.balanceHoldRequired
+    );
 
     if (this.timeLeft <= 0) {
       this.dragging = null;
