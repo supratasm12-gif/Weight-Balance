@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Weight Balance</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="hud" aria-label="Game status">
+      <div class="hud__brand">
+        <h1 class="hud__title">Weight Balance</h1>
+      </div>
+
+      <div class="hud__stats">
+        <div class="stat">
+          <span class="stat__label">Score</span>
+          <span class="stat__value" id="hud-score">0</span>
+        </div>
+        <div class="stat">
+          <span class="stat__label">Tilt</span>
+          <span class="stat__value" id="hud-tilt">0.0°</span>
+        </div>
+        <div class="stat">
+          <span class="stat__label">Level</span>
+          <span class="stat__value" id="hud-level">1</span>
+        </div>
+      </div>
+
+      <div class="hud__actions">
+        <button class="btn btn--ghost" id="btn-pause" type="button" disabled>Pause</button>
+        <button class="btn btn--ghost" id="btn-reset" type="button">Reset</button>
+      </div>
+    </header>
+
+    <main class="stage" aria-label="Game area">
+      <div class="canvas-frame" id="canvas-frame">
+        <canvas id="game-canvas" aria-label="Weight Balance 2D game canvas">
+          Your browser does not support the HTML5 Canvas element.
+        </canvas>
+
+        <div class="overlay" id="overlay-menu">
+          <div class="overlay__card">
+            <h2 class="overlay__title">Weight Balance</h2>
+            <p class="overlay__text">
+              Keep the beam level by balancing incoming weights. Use
+              <kbd>A</kbd> / <kbd>D</kbd> or <kbd>←</kbd> / <kbd>→</kbd>, or tap/drag on the canvas.
+            </p>
+            <button class="btn btn--primary" id="btn-start" type="button">Start Game</button>
+          </div>
+        </div>
+
+        <div class="overlay overlay--hidden" id="overlay-pause">
+          <div class="overlay__card">
+            <h2 class="overlay__title">Paused</h2>
+            <div class="overlay__buttons">
+              <button class="btn btn--primary" id="btn-resume" type="button">Resume</button>
+              <button class="btn btn--ghost" id="btn-restart-pause" type="button">Restart</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <footer class="controls" aria-label="Game controls">
+      <button class="btn btn--control" id="btn-left" type="button" aria-label="Tilt left">← Left</button>
+      <span class="controls__hint" id="status-text">Ready</span>
+      <button class="btn btn--control" id="btn-right" type="button" aria-label="Tilt right">Right →</button>
+    </footer>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/canvas.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
