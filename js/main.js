@@ -190,26 +190,50 @@ document.addEventListener("DOMContentLoaded", () => {
   bindHold(btnLeft, "left");
   bindHold(btnRight, "right");
 
-  // Direct canvas pointer control: drag-and-drop weights, or tap left/right half to nudge
+  // Smooth mouse & touch drag-and-drop controls with pointer capture
   canvas.addEventListener("pointerdown", (e) => {
     if (game.state !== "playing") return;
     const pos = responsiveCanvas.toVirtualCoords(e.clientX, e.clientY);
     const grabbed = game.handlePointerDown(pos.x, pos.y);
-    if (!grabbed) {
+    if (grabbed) {
+      e.preventDefault();
+      if (canvas.setPointerCapture) {
+        canvas.setPointerCapture(e.pointerId);
+      }
+      canvas.style.cursor = "grabbing";
+    } else {
       const isLeft = pos.x < window.CONFIG.VIRTUAL_WIDTH / 2;
       game.setInput(isLeft ? "left" : "right", true);
     }
   });
-  window.addEventListener("pointermove", (e) => {
-    if (!game.dragging) return;
+
+  canvas.addEventListener("pointermove", (e) => {
     const pos = responsiveCanvas.toVirtualCoords(e.clientX, e.clientY);
-    game.handlePointerMove(pos.x, pos.y);
+    if (game.dragging) {
+      e.preventDefault();
+      game.handlePointerMove(pos.x, pos.y);
+    } else {
+      canvas.style.cursor = game.isPointOverWeight(pos.x, pos.y) ? "grab" : "default";
+    }
   });
-  window.addEventListener("pointerup", () => {
+
+  const endPointer = (e) => {
+    if (game.dragging && canvas.releasePointerCapture && e && e.pointerId !== undefined) {
+      try {
+        canvas.releasePointerCapture(e.pointerId);
+      } catch {
+        // Ignore if pointer capture was already released
+      }
+    }
     game.handlePointerUp();
     game.setInput("left", false);
     game.setInput("right", false);
-  });
+    canvas.style.cursor = "default";
+  };
+
+  canvas.addEventListener("pointerup", endPointer);
+  canvas.addEventListener("pointercancel", endPointer);
+  window.addEventListener("pointerup", () => endPointer());
 
   ui.setState("menu");
   game.startLoop();

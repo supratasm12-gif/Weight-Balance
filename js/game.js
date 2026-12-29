@@ -170,37 +170,59 @@ class Game {
 
   handlePointerDown(vx, vy) {
     if (this.state !== "playing") return false;
-    // Hit-test from top to bottom
+    // Generous hit-test from top to bottom for both mouse and touch
     for (let i = this.weights.length - 1; i >= 0; i--) {
       const w = this.weights[i];
       const pos = this.getWeightPosition(w);
-      const half = w.size / 2 + 4;
+      const half = w.size / 2 + 12;
       if (vx >= pos.x - half && vx <= pos.x + half && vy >= pos.y - half && vy <= pos.y + half) {
         this.dragging = w;
         w.dragX = pos.x;
         w.dragY = pos.y;
+        w.targetDragX = pos.x;
+        w.targetDragY = pos.y;
         this.dragOffsetX = vx - pos.x;
         this.dragOffsetY = vy - pos.y;
+        this.updateHoverZone(pos.x, pos.y);
         return true;
       }
     }
     return false;
   }
 
-  handlePointerMove(vx, vy) {
-    if (!this.dragging) return;
-    this.dragging.dragX = vx - this.dragOffsetX;
-    this.dragging.dragY = vy - this.dragOffsetY;
+  isPointOverWeight(vx, vy) {
+    if (this.state !== "playing") return false;
+    for (let i = this.weights.length - 1; i >= 0; i--) {
+      const w = this.weights[i];
+      const pos = this.getWeightPosition(w);
+      const half = w.size / 2 + 10;
+      if (vx >= pos.x - half && vx <= pos.x + half && vy >= pos.y - half && vy <= pos.y + half) {
+        return true;
+      }
+    }
+    return false;
+  }
 
+  updateHoverZone(x, y) {
     const pans = this.getPanCenters();
     const dist = (ax, ay, bx, by) => Math.hypot(ax - bx, ay - by);
-    if (dist(this.dragging.dragX, this.dragging.dragY, pans.left.x, pans.left.y - 20) < 110) {
+    if (dist(x, y, pans.left.x, pans.left.y - 24) < 128) {
       this.hoverZone = "left";
-    } else if (dist(this.dragging.dragX, this.dragging.dragY, pans.right.x, pans.right.y - 20) < 110) {
+    } else if (dist(x, y, pans.right.x, pans.right.y - 24) < 128) {
       this.hoverZone = "right";
     } else {
       this.hoverZone = "rack";
     }
+  }
+
+  handlePointerMove(vx, vy) {
+    if (!this.dragging) return;
+    // Clamp inside logical playfield so objects can't be dragged off-screen
+    const tx = Math.max(30, Math.min(this.cfg.VIRTUAL_WIDTH - 30, vx - this.dragOffsetX));
+    const ty = Math.max(30, Math.min(this.cfg.VIRTUAL_HEIGHT - 24, vy - this.dragOffsetY));
+    this.dragging.targetDragX = tx;
+    this.dragging.targetDragY = ty;
+    this.updateHoverZone(tx, ty);
   }
 
   handlePointerUp() {
@@ -236,6 +258,13 @@ class Game {
       return;
     }
     if (this.state !== "playing") return;
+
+    // Smoothly interpolate dragged weight toward pointer position
+    if (this.dragging) {
+      const follow = 1 - Math.exp(-28 * dt);
+      this.dragging.dragX += (this.dragging.targetDragX - this.dragging.dragX) * follow;
+      this.dragging.dragY += (this.dragging.targetDragY - this.dragging.dragY) * follow;
+    }
 
     const leftMass = this.getTotalMass("left");
     const rightMass = this.getTotalMass("right");
